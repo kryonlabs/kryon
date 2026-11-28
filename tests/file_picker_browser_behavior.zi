@@ -30,18 +30,18 @@ Report :: (text: string) {
     WebEnd(scope)
 }
 
-Contents :: (path: *u8) -> string {
+ContentsMatch :: (path: *u8, expected: string) -> bool {
     mode: [4]u8
     CopyCString("rb", mode[:])
     file := FileOpen(path, *mode[0])
     if file == null {
-        return ""
+        return false
     }
     bytes: [64]u8
     count := FileRead(*bytes[0], 1, 63, file)
     FileClose(file)
     bytes[count] = 0
-    return TextFromCString(*bytes[0])
+    return TextFromCString(*bytes[0]) == expected
 }
 
 Check :: () -> string {
@@ -59,7 +59,7 @@ Check :: () -> string {
     if path.count < 16 || path[0:16] != "/tmp/kryon-file-" {
         return "FAIL path"
     }
-    if Contents(*first[0]) != "hello picker\n" {
+    if !ContentsMatch(*first[0], "hello picker\n") {
         return "FAIL contents"
     }
     // The chooser's accept list and label come from the props.
