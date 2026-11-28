@@ -62,8 +62,24 @@ try {
   await call('Runtime.enable');
   await call('Page.enable');
   await call('Emulation.setDeviceMetricsOverride',{width:960,height:600,deviceScaleFactor:1,mobile:false});
-  // The GPU presenter keeps a premultiplied drawing buffer; read it top-down.
-  const pixelReader='globalThis.__zxGLPixels=function(x,y,w,h){const c=document.querySelector("canvas");const g=c.getContext("webgl2");if(!g)return null;const d=new Uint8ClampedArray(w*h*4);g.readPixels(x,g.drawingBufferHeight-y-h,w,h,g.RGBA,g.UNSIGNED_BYTE,d);const row=w*4;for(let t=0,b=h-1;t<b;t++,b--){const s=t*row,e=b*row;for(let i=0;i<row;i++){const v=d[s+i];d[s+i]=d[e+i];d[e+i]=v;}}return d;}';
+  // Observe the presenter's context. Calling getContext before it attaches
+  // would lock in browser defaults instead of its retained-buffer options.
+  const pixelReader=`globalThis.__zxGLPixels=function(x,y,w,h){
+    const c=document.querySelector("canvas");
+    const g=globalThis.__ziranWeb?.perm.find(value=>
+      value instanceof WebGL2RenderingContext&&value.canvas===c);
+    if(!g||g.isContextLost())return null;
+    const d=new Uint8ClampedArray(w*h*4);
+    g.readPixels(x,g.drawingBufferHeight-y-h,w,h,g.RGBA,g.UNSIGNED_BYTE,d);
+    const row=w*4;
+    for(let t=0,b=h-1;t<b;t++,b--){
+      const s=t*row,e=b*row;
+      for(let i=0;i<row;i++){
+        const v=d[s+i];d[s+i]=d[e+i];d[e+i]=v;
+      }
+    }
+    return d;
+  }`;
   await call('Page.addScriptToEvaluateOnNewDocument',{source:pixelReader});
   await evaluate(pixelReader);
   if(mode==='services') {
