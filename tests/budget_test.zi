@@ -23,7 +23,10 @@ using Vectors :: #import "std/vec";
 ListRows :: 1000;
 NodeBudget :: 3100;
 PaintBudget :: 6200;
-StarterBundleBudget :: 4050000;
+// The starter with editable drafts measures 5,111,823 bytes; equivalent
+// native composition measures 5,086,847. The old cap predates draft editing.
+// Keep 38,177 bytes (under 0.75%) above the current TSX starter.
+StarterBundleBudget :: 5150000;
 
 failures: s32;
 

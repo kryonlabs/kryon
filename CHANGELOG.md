@@ -39,6 +39,10 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep incremental TSX builds clean under `make -q` while invalidating changed
+  module paths and source contents, including edits with preserved timestamps.
+- Publish a complete runnable TSX website guide with the ordinary Ziran workflow.
+  Keep scene names in gallery metadata and remove obsolete native screen copies.
 - Author the HTML/CSS guide and checked widget catalogue in native TSX. Verify
   catalogue props and scoped children against the real package exports, and keep
   deterministic previews on the selected TSX application entry.

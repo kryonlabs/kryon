@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import shlex
+import sys
 
 
 SOURCE_SUFFIXES = (".zi", ".ts", ".tsx")
@@ -46,7 +47,20 @@ def module_path_fingerprint(roots):
     return digest.hexdigest()
 
 
+def stamp_matches(stamp, build_dir, digest):
+    # Match the stamp recipe's printf output exactly.
+    expected = f"{build_dir}\n{os.environ.get('KRYON_MODULE_PATH_ARGS', '')}\n{digest}\n"
+    try:
+        return stamp.read_bytes() == expected.encode()
+    except OSError:
+        return False
+
+
 if __name__ == "__main__":
     roots = module_path_roots(shlex.split(os.environ.get("KRYON_MODULE_PATH_ARGS", "")),
                               Path.cwd())
-    print(module_path_fingerprint(roots))
+    digest = module_path_fingerprint(roots)
+    if len(sys.argv) == 4 and sys.argv[1] == "--check":
+        print("current" if stamp_matches(Path(sys.argv[2]), sys.argv[3], digest) else "stale")
+    else:
+        print(digest)

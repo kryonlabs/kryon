@@ -11,6 +11,61 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/scratch/native-assets-install'
 ZIRAN = ZIRAN_ROOT / 'build/bin/ziran'
 
+# The probe's picture is composed in TSX through Kryon's public typed Image
+# component (ImageForIcon is the maintained icon API); the offscreen raster,
+# asset paths and pixel checks stay native in the .zi host.
+APP_TSX = '''import { ImageForIcon } from "kryon/icon";
+import { Session } from "kryon/session";
+import { Image } from "kryon/tsx/image";
+
+export function ProbeFrame(session: Session): void {
+    const home = ImageForIcon(s32(14), {x: 16.0, y: 16.0, width: 64.0, height: 64.0}, "Home");
+    <Image session={session} props={home}/>;
+}
+'''
+
+# The native host owns main, the offscreen raster surface and the colored
+# pixel verification; it composes the frame through the TSX app screen.
+HOST = '''#import "kryon/Frame"
+#import "kryon/session"
+#import "kryon/tree"
+Raster :: #import "kryon/Cairo";
+Probe :: #import "app";
+
+ScanColored :: () -> s32 {
+    pixels := Raster.RasterSurfaceData()
+    stride := Raster.RasterSurfaceStride()
+    changed: s32 = 0
+    for y: 0..95 {
+        for x: 0..95 {
+            at := y * stride + x * 4
+            colored := pixels[at] != cast(u8)252 || pixels[at + 1] != cast(u8)250 || pixels[at + 2] != cast(u8)248
+            if colored {
+                if x < 16 || x >= 80 || y < 16 || y >= 80 { return 6 }
+                changed += 1
+            }
+        }
+    }
+    if changed < 20 { return 7 }
+    return 0
+}
+
+#program_export
+main :: () -> s32 {
+    if Raster.ImageWidth("icons/ui.webp") <= 0 || Raster.ImageHeight("assets/icons/ui.webp") <= 0 { return 1 }
+    if !Raster.OpenRaster(96, 96) { return 2 }
+    defer { Raster.CloseRaster() }
+    session := SessionOpen()
+    if !SessionValid(session) { return 3 }
+    defer { CloseSession(session) }
+    Raster.BeginRasterFrame()
+    if BeginFrame(session, cast(u64)1, .{0.0, 0.0, 96.0, 96.0}) != FrameStatus.FrameOk { return 4 }
+    Probe.ProbeFrame(session)
+    if EndFrame(session) != FrameStatus.FrameOk || !Raster.FinishRasterFrame() { return 5 }
+    return ScanColored()
+}
+'''
+
 
 def main():
     os.umask(0o077)
@@ -22,15 +77,12 @@ def main():
     (project / 'assets').chmod(0o700)
     (project / 'assets/icons').chmod(0o700)
     (project / 'assets/icons/ui.webp').chmod(0o600)
-    source = (ROOT / 'tests/native_asset_image_test.zi').read_text()
-    source = source.replace('#import "tree_draw"', '#import "kryon/Frame"').replace('#import "cairo_raster"', '#import "kryon/Cairo"')
-    for module in ('icon', 'session', 'tree'):
-        source = source.replace(f'#import "{module}"', f'#import "kryon/{module}"')
-    (project / 'src/host.zi').write_text(source)
+    (project / 'src/app.tsx').write_text(APP_TSX)
+    (project / 'src/host.zi').write_text(HOST)
     manifest = '''[package]
 name = "asset_probe"
 tool = "kryon"
-entry = "src/host.zi"
+entry = "src/app.tsx"
 module_roots = ["src"]
 [install]
 bin = "asset_probe"
@@ -83,7 +135,7 @@ icon_name = "system-file-manager"
     run(ZIRAN,'tool','kryon','build','--profile','desktop')
     assert stamp.stat().st_mtime_ns==before, 'Unchanged native build regenerated IR'
     make=['make','--no-print-directory','-f',ROOT/'mk/ziran-project.mk',
-          'PROJECT_NAME=asset_probe','PROJECT_ENTRY=src/host.zi','PROJECT_BACKEND=desktop',
+          'PROJECT_NAME=asset_probe','PROJECT_ENTRY=src/app.tsx','PROJECT_BACKEND=desktop',
           'PROJECT_CODEGEN=c99','PROJECT_PROFILE=desktop','PROJECT_HOST=src/host.zi',
           'ZIRAN_PACKAGE_ID=asset_probe','KRYON_DIR='+str(ROOT),'ZIRAN_DIR='+str(ZIRAN_ROOT)]
     target='build/generated/desktop/ir/.complete'

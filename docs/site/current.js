@@ -1,4 +1,4 @@
-// Runtime packaging only. All interface state, layout and interactions are Ziran.
+// Runtime packaging only. Native TSX/Ziran owns interface state, layout and interactions.
 var Module = {
   onExit: function (code) { if (code) document.getElementById('result').textContent = 'Application stopped (' + code + ').'; },
   onAbort: function () { document.getElementById('result').textContent = 'Could not start the interactive examples.'; }

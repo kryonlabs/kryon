@@ -373,10 +373,9 @@ def prepare(only=None, *, catalog=None, site=SITE, examples=None, inventory=Fals
     sources = {}
     output = Path(catalog) if catalog else PROJECT / 'build/catalog'
     for number, module in enumerate(modules):
-        source = PROJECT / module['source']
-        text = source.read_text()
-        names = [(int(m[1]), m[2]) for m in re.finditer(r'if index == (\d+) \{ return "([^"]+)" \}', text)]
-        assert [i for i, _ in names] == list(range(len(names))), source
+        # Stable scene IDs and names are catalog metadata, independent of
+        # native helpers. Only maintained TSX sources author the screens.
+        names = list(enumerate(module['scenes']))
         alias = 'Examples' + str(number)
         if module.get('styles'):
             imports.append(f'{alias} :: #import "{module["module"]}";')

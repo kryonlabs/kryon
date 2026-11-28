@@ -86,7 +86,7 @@ export function SiteOverview(session: Session, view: Rectangle): void {
         const mascotGap: float32 = large ? 20.0 : 16.0;
         y += mascotSize + mascotGap;
         SiteCenter(session, u64(10031n), {x: x, y: y, width: width, height: large ? 140.0 : 104.0},
-            large ? "Native interfaces.\nOne expressive language." : "Native interfaces.\nWritten in Ziran.", large ? s32(56) : s32(36));
+            large ? "Native interfaces.\nComposed in TSX." : "Native interfaces.\nTSX + Ziran.", large ? s32(56) : s32(36));
         y += large ? float32(160.0) : float32(126.0);
         SiteCenter(session, u64(10032n), {x: x, y: y, width: width, height: 64},
             "Native TSX screens with Ziran logic.\nUsed in Terminal, Explorer, and Workbook.", large ? s32(18) : s32(16));
@@ -133,14 +133,14 @@ export function SiteOverview(session: Session, view: Rectangle): void {
         SitePanel(session, u64(10230n), {x: x, y: y, width: width, height: 180});
         SiteCenter(session, u64(10231n), {x: x + 20.0, y: y + 28.0, width: width - 40.0, height: 40}, "Start with one window.", s32(28));
         SiteCenter(session, u64(10232n), {x: x + 20.0, y: y + 80.0, width: width - 40.0, height: 42},
-            "A few lines of Ziran. An interface you can use.", s32(14));
+            "A few lines of TSX. An interface you can use.", s32(14));
         SiteAction(session, u64(10233n), {x: (view.width - 160.0) * 0.5, y: y + 130.0, width: 160, height: 36}, "Read the guide  →", s32(1));
         SiteMuted(session, u64(10234n), {x: x, y: y + 226.0, width: width, height: 32},
             "KRYON    /    OPEN SOURCE, WRITTEN IN ZIRAN", s32(12));
     }}/>;
 }
 
-const GUIDE_WIDGETS: string = "import * as App from \"kryon/app\";\nimport { Session } from \"kryon/session\";\nimport { Button } from \"kryon/tsx/button\";\n\nexport function Frame(frame: App.Frame): void {\n    const session: Session = {slot: frame.slot, epoch: frame.epoch};\n    <Button session={session} props={{key: u64(1n),\n        bounds: frame.viewport, label: \"Ready\"}}/>;\n}";
+const GUIDE_WIDGETS: string = "import * as App from \"kryon/app\";\nimport { Session } from \"kryon/session\";\nimport { Button } from \"kryon/tsx/button\";\n\nexport function Frame(frame: App.Frame): void {\n    const session: Session = {slot: frame.slot, epoch: frame.epoch};\n    <Button session={session} props={{key: u64(1n),\n        bounds: frame.viewport, label: \"Ready\"}}/>;\n}\n\nexport function main(): s32 {\n    return App.Run({title: \"Hello\", width: s32(320),\n        height: s32(160)}, Frame);\n}";
 
 const GUIDE_THEME: string = "import * as Theme from \"kryon/theme\";\n\nexport function InstallPalette(): void {\n    let theme = Theme.DefaultTheme(false);\n    theme = Theme.WithAccent(theme,\n        u32(0x4338caff), u32(0xffffffff),\n        u32(0x312e81ff), u32(0xe0e7ffff));\n    Theme.InstallTheme(theme);\n}";
 
@@ -161,7 +161,7 @@ function SiteGuide(session: Session, view: Rectangle): void {
     const rail: float32 = wide ? 220.0 : 0.0;
     const ax = x + rail;
     const aw = width - rail;
-    <Scroll session={session} props={{key: u64(10400n), bounds: view, content_height: s32(1900), scroll_offset: State.site_scroll}}
+    <Scroll session={session} props={{key: u64(10400n), bounds: view, content_height: s32(2000), scroll_offset: State.site_scroll}}
         children={(scroll: ScrollResult): void => {
         nativeSet(nativeRef(State.site_scroll), scroll.scroll_offset);
         let y: float32 = scroll.content.y + 40.0;
@@ -171,7 +171,7 @@ function SiteGuide(session: Session, view: Rectangle): void {
             for (let i = s32(0); i < s32(3); i += s32(1)) {
                 if (Button({session: session, props: {key: u64(s32(10601) + i),
                     bounds: {x: x, y: y + 42.0 + float32(i) * 42.0, width: 190, height: 36}, label: labels[i], class_name: s32(11010)}})) {
-                    nativeSet(nativeRef(State.site_scroll), i === s32(0) ? s32(0) : i === s32(1) ? s32(550) : s32(1110));
+                    nativeSet(nativeRef(State.site_scroll), i === s32(0) ? s32(0) : i === s32(1) ? s32(550) : s32(1210));
                 }
             }
         }
@@ -182,18 +182,18 @@ function SiteGuide(session: Session, view: Rectangle): void {
         y += 264.0;
         SiteText(session, u64(10611n), {x: ax, y: y, width: aw, height: 38}, "01 / Get started", s32(24));
         SiteMuted(session, u64(10612n), {x: ax, y: y + 54.0, width: aw, height: 68},
-            "With Ziran and the Kryon tool installed,\ncreate a project and run its native window.", s32(15));
-        GuideCode(session, u64(10613n), {x: ax, y: y + 138.0, width: aw, height: 150}, "kryon new hello\ncd hello\nkryon run\nkryon run web");
+            "Install Ziran, then create a Kryon project.\nThe same CLI builds and runs each profile.", s32(15));
+        GuideCode(session, u64(10613n), {x: ax, y: y + 138.0, width: aw, height: 150}, "ziran new hello --template kryonlabs/kryon\ncd hello\nziran run\nziran run web");
         y += 332.0;
         <Box session={session} props={{key: u64(10615n), bounds: {x: ax, y: y, width: aw, height: 1}, fill: State.SiteBorder()}}/>;
         y += 36.0;
         SiteText(session, u64(10616n), {x: ax, y: y, width: aw, height: 38}, "02 / Use a component", s32(24));
         SiteMuted(session, u64(10617n), {x: ax, y: y + 54.0, width: aw, height: 82},
-            "Import the widgets. Keep state in your app.\nA stable key preserves input and focus\nwhen you submit the next frame.", s32(15));
-        GuideCode(session, u64(10618n), {x: ax, y: y + 150.0, width: aw, height: 244}, GUIDE_WIDGETS);
-        if (Button({session: session, props: {key: u64(10620n), bounds: {x: ax, y: y + 410.0, width: aw, height: 42},
+            "Replace src/app.tsx with this complete screen.\nFrame composes the controls; main opens the window.\nA stable key preserves input and focus.", s32(15));
+        GuideCode(session, u64(10618n), {x: ax, y: y + 150.0, width: aw, height: 344}, GUIDE_WIDGETS);
+        if (Button({session: session, props: {key: u64(10620n), bounds: {x: ax, y: y + 510.0, width: aw, height: 42},
             label: "Explore editable examples  →", class_name: s32(11012)}})) { State.SiteNavigate(s32(2)); }
-        y += 496.0;
+        y += 596.0;
         <Box session={session} props={{key: u64(10621n), bounds: {x: ax, y: y, width: aw, height: 1}, fill: State.SiteBorder()}}/>;
         y += 36.0;
         SiteText(session, u64(10622n), {x: ax, y: y, width: aw, height: 38}, "03 / Easy theming", s32(24));
@@ -214,7 +214,7 @@ export function SiteReading(session: Session, view: Rectangle): void {
     let title = "Documentation";
     let body = "";
     if (State.site_page === s32(4)) {
-        body = "Kryon owns widget composition, behavior, accessibility and UI policy.\n\nZiran owns the language, compiler and runtime.\n\nApplications own their screens, workflows and state.\n\nScreen authoring: TSX components in examples/shared/screens/*.tsx\nPublic policy APIs: src/ui/*.zi\nBuild inventory: src/ui/modules.txt\nProject integration: docs/PROJECTS.md\nBackend integration: docs/BACKENDS.md\n\nStart a project\nkryon new hello\ncd hello\nkryon run";
+        body = "Kryon owns widget composition, behavior, accessibility and UI policy.\n\nZiran owns the language, compiler and runtime.\n\nApplications own their screens, workflows and state.\n\nScreen authoring: TSX components in examples/shared/screens/*.tsx\nPublic policy APIs: src/ui/*.zi\nBuild inventory: src/ui/modules.txt\nProject integration: docs/PROJECTS.md\nBackend integration: docs/BACKENDS.md\n\nStart a project\nziran new hello --template kryonlabs/kryon\ncd hello\nziran run";
     } else if (State.site_page === s32(5)) {
         title = "Platforms";
         body = "Desktop\nThe native gallery uses the canonical desktop host.\n\nBrowser\nThis page runs compiled TSX/Ziran through the Canvas host. Its controls use the same Kryon widget implementations.\n\nPortable\nKryon can host .zx applications through explicit capabilities.\n\nAndroid\nDevice validation is tracked separately.";

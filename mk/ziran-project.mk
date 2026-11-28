@@ -314,7 +314,14 @@ $(GEN_DIR)/test-driver.$(TEST_DRIVER_STATE):
 # contain spaces and make metacharacters, so keep them out of prerequisite lists.
 # Additions, removals and edits with preserved mtimes must invalidate saved IR.
 .PHONY: project-toolchain-config
+# Compare without writing so make -q sees a clean stamp as a plain file.
+# Stale content keeps the phony prerequisite and rebuilds through the recipe.
+TOOLCHAIN_STAMP_MATCH := $(shell python3 "$(KRYON_DIR)/scripts/module_path_inputs.py" --check "$(GEN_DIR)/toolchain" "$(ZIRAN_BUILD_DIR)")
+ifeq ($(TOOLCHAIN_STAMP_MATCH),current)
+$(GEN_DIR)/toolchain:
+else
 $(GEN_DIR)/toolchain: project-toolchain-config
+endif
 	@mkdir -p $(GEN_DIR)
 	@module_inputs=$$(python3 "$(KRYON_DIR)/scripts/module_path_inputs.py") || exit $$?; \
 		printf '%s\n' "$(ZIRAN_BUILD_DIR)" "$$KRYON_MODULE_PATH_ARGS" "$$module_inputs" > $@.new

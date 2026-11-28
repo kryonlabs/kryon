@@ -3,8 +3,64 @@
 id = "kryon"
 label = "Kryon"
 dependency = "kryon"
-source = "src/scenes.zi"
-module = "scenes"
+# Scene order defines the stable local IDs. Composition lives in the exported TSX examples.
+scenes = [
+    "Button",
+    "TextField",
+    "TextArea",
+    "Dropdown",
+    "Slider",
+    "Toggle",
+    "Checkbox",
+    "Radio",
+    "Progress",
+    "Spinbox",
+    "ListBox",
+    "ListBoxMulti",
+    "SegmentedControl",
+    "TabBar",
+    "Selectable",
+    "Separator and Bullet",
+    "Fieldset",
+    "Collapsible",
+    "TimePicker",
+    "ColorPicker",
+    "NavigationBar",
+    "Toolbar",
+    "TitleBar",
+    "Toast",
+    "ContextMenu",
+    "Menu",
+    "Link",
+    "Text",
+    "Image",
+    "Box",
+    "Circle Ring Triangle Line",
+    "Scroll",
+    "ModalFrame",
+    "ActionModal",
+    "Popup",
+    "Press",
+    "Column",
+    "Row",
+    "Stack",
+    "Group",
+    "Grid",
+    "Page Section Heading ParagraphText",
+    "NavigationBarConfig",
+    "Reorder",
+    "PanedView",
+    "DismissibleOverlay",
+    "Button emphasis",
+    "Dropdown open",
+    "Screen",
+    "Flow",
+    "Text selection",
+    "Transition fade",
+    "DiscreteSlider",
+    "Modern style",
+    "Card",
+]
 category = "Controls"
 [modules.categories]
 "Actions" = [0, 26, 35, 46]
@@ -77,9 +133,17 @@ category = "Controls"
 id = "plot"
 label = "Plot"
 dependency = "plot"
-source = "src/plot_examples.zi"
-module = "plot_examples"
-styles = "InstallStyles"
+# Scene order defines the stable local IDs. Composition lives in the exported TSX examples.
+scenes = [
+    "Plot · lines",
+    "Plot · bars",
+    "LineChart",
+    "LineChartCompare",
+    "CandleChart",
+    "BandChart",
+]
+module = "kryon/examples/optional_scene_styles"
+styles = "InstallPlotStyles"
 category = "Plotting"
 [modules.summaries]
 "0" = "An eight-value line plot with a fixed scale."
@@ -93,9 +157,14 @@ category = "Plotting"
 id = "data_views"
 label = "DataViews"
 dependency = "data_views"
-source = "src/data_views_examples.zi"
-module = "data_views_examples"
-styles = "InstallStyles"
+# Scene order defines the stable local IDs. Composition lives in the exported TSX examples.
+scenes = [
+    "TreeView",
+    "Kanban",
+    "TableView",
+]
+module = "kryon/examples/optional_scene_styles"
+styles = "InstallDataViewStyles"
 category = "Data views"
 [modules.summaries]
 "0" = "An expandable project tree with selection and scrolling."
@@ -109,8 +178,15 @@ category = "Data views"
 id = "inputs"
 label = "Inputs"
 dependency = "kryon"
-source = "src/input_components_examples.zi"
-module = "input_components_examples"
+# Scene order defines the stable local IDs. Composition lives in the exported TSX examples.
+scenes = [
+    "TagInput",
+    "OneTimeCode",
+    "InlineEdit",
+    "ScrubField",
+    "MoneyField",
+    "ShortcutRecorder",
+]
 category = "Inputs"
 [modules.summaries]
 "0" = "Editable tags with duplicate and maximum handling."
@@ -131,8 +207,15 @@ category = "Inputs"
 id = "overlays"
 label = "Overlays"
 dependency = "kryon"
-source = "src/overlay_components_examples.zi"
-module = "overlay_components_examples"
+# Scene order defines the stable local IDs. Composition lives in the exported TSX examples.
+scenes = [
+    "Tooltip",
+    "Sheet",
+    "CommandPalette",
+    "HoverCard",
+    "ConfirmPopover",
+    "GuidedTour",
+]
 category = "Overlays"
 [modules.summaries]
 "0" = "Hover and focus tooltip with placement fitting."

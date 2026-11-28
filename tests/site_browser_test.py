@@ -950,6 +950,16 @@ def check_visual_polish(browser, base, scenes, shots):
     browser.screenshot(shots/'hold-held-after.png')
     browser.until('Module.siteHoldCount===1', 'hold completes')
     browser.command('Input.dispatchMouseEvent',type='mouseReleased',x=x,y=y,button='left',clickCount=1)
+    # The next action sits below the hero fold. Scroll the real viewport
+    # before locating it; pointer input must hit the visible control.
+    browser.command('Input.dispatchMouseEvent',type='mouseMoved',x=1346,y=700)
+    for attempt in range(8):
+        confirm = next(n for n in tree(browser) if n['key'] == 10044)
+        if visible(confirm) and confirm['y'] >= 104 and confirm['y'] + confirm['height'] <= 824:
+            break
+        browser.command('Input.dispatchMouseEvent',type='mouseWheel',x=1346,y=700,deltaX=0,deltaY=240)
+        time.sleep(.15)
+    browser.until('Module.siteTree.some(n=>n.key===10044 && n.y>=104 && n.y+n.height<=824)', 'confirmation control scrolls into view')
     mouse(browser, node_for(browser,key=10044))
     browser.until("Module.siteTree.some(n=>n.key===10044 && n.label==='Confirm delete')", 'confirm expanded')
     time.sleep(.35)
@@ -959,7 +969,8 @@ def check_visual_polish(browser, base, scenes, shots):
     browser.until('Module.siteConfirmCount===1','confirm commits once')
     select_example(browser,base,scenes,'Image')
     check_picture(browser,'Image',shots)
-    assert any(n['label']=='Alpine morning' for n in tree(browser))
+    # The catalog uses the authored GalleryFrame; the source editor compiles Frame.
+    assert any(n['kind'] == 24 and n['label'] == 'Kryon profile image atlas' for n in tree(browser))
     mouse(browser,node_for(browser,label='Source'))
     compile_ready(browser)
     assert browser.evaluate('Module.previewReady'), 'Image portable source failed'
