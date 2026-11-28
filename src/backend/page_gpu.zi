@@ -173,6 +173,7 @@ PageGpuKindTriangle :: 6.0
 PageGpuKindLine :: 7.0
 PageGpuKindOutline :: 8.0
 PageGpuKindTextured :: 9.0
+PageGpuKindSmoothStraightAlpha :: 10.0
 
 PageGpuVertexSource :: #string GLSL
 #version 300 es
@@ -234,6 +235,22 @@ float cover(float sd) {
   float w = max(fwidth(sd), 1e-4);
   return clamp(0.5 - sd / w, 0.0, 1.0);
 }
+vec4 premultipliedTexel(ivec2 at, ivec2 size) {
+  vec4 texel = texelFetch(uTex, clamp(at, ivec2(0), size - 1), 0);
+  return vec4(texel.rgb * texel.a, texel.a);
+}
+vec4 smoothStraightAlpha(vec2 uv) {
+  // Associate alpha before interpolation so invisible RGB cannot bleed.
+  ivec2 size = textureSize(uTex, 0);
+  vec2 at = clamp(uv, 0.0, 1.0) * vec2(size) - 0.5;
+  ivec2 base = ivec2(floor(at));
+  vec2 weight = fract(at);
+  vec4 top = mix(premultipliedTexel(base, size),
+                 premultipliedTexel(base + ivec2(1, 0), size), weight.x);
+  vec4 bottom = mix(premultipliedTexel(base + ivec2(0, 1), size),
+                    premultipliedTexel(base + ivec2(1, 1), size), weight.x);
+  return mix(top, bottom, weight.y);
+}
 void main() {
   int kind = int(vKind + 0.5);
   vec4 color = vColor;
@@ -285,6 +302,10 @@ void main() {
     }
   } else if (kind == 8) {
     alpha = cover(abs(sdRound(p - mid, mid, vParams.z)) - vParams.w);
+  } else if (kind == 10) {
+    vec4 texel = smoothStraightAlpha(vUv);
+    fragColor = texel * vec4(vColor.rgb, 1.0) * vColor.a;
+    return;
   } else {
     vec4 texel = texture(uTex, vUv);
     color = vec4(texel.rgb * vColor.rgb, texel.a * vColor.a);
@@ -833,7 +854,7 @@ PageGpuTextureQuad :: (texture: s32, dx: float64, dy: float64, dw: float64,
     dh: float64, ox: float64, oy: float64, rotation: float64,
     flip_x: bool, flip_y: bool, sx: float64, sy: float64, sw: float64,
     sh: float64, texel_width: float64, texel_height: float64,
-    tint: Color) -> bool {
+    tint: Color, smooth_straight_alpha: bool) -> bool {
     if dw == 0.0 || dh == 0.0 || sw == 0.0 || sh == 0.0 { return false }
     radians := rotation * 0.017453292519943295
     cosine := PageGpuCosine(radians)
@@ -859,7 +880,8 @@ PageGpuTextureQuad :: (texture: s32, dx: float64, dy: float64, dw: float64,
     if flip_y { swap := v0; v0 = v1; v1 = swap }
     params: [4]float32 = .{0.0, 0.0, 0.0, 0.0}
     extra: [4]float32 = .{0.0, 0.0, 0.0, 0.0}
-    return PageGpuEmitQuad(PageGpuKindTextured, texture,
+    kind := cast(float32)(ifx smooth_straight_alpha then PageGpuKindSmoothStraightAlpha else PageGpuKindTextured)
+    return PageGpuEmitQuad(kind, texture,
         corners[0], corners[1], corners[2], corners[3],
         Vector2.{cast(float32)u0, cast(float32)v0},
         Vector2.{cast(float32)u1, cast(float32)v1},
@@ -1005,7 +1027,7 @@ PageGpuEdgeDistance :: (ax: float64, ay: float64, bx: float64, by: float64,
 PageGpuTexturedTriangle :: (texture: s32, x1: float64, y1: float64,
     u1: float64, v1: float64, x2: float64, y2: float64, u2: float64,
     v2: float64, x3: float64, y3: float64, u3: float64, v3: float64,
-    tint: Color) -> bool {
+    tint: Color, smooth_straight_alpha: bool) -> bool {
     if tint.a == cast(u8)0 { return false }
     if page_draw_hooks.before != null { page_draw_hooks.before() }
     doubled := (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)
@@ -1017,16 +1039,17 @@ PageGpuTexturedTriangle :: (texture: s32, x1: float64, y1: float64,
     if page_gpu_run_count == 0 { return false }
     params: [4]float32 = .{0.0, 0.0, 0.0, 0.0}
     extra: [4]float32 = .{0.0, 0.0, 0.0, 0.0}
-    base := PageGpuVertexPush(PageGpuKindTextured, texture,
+    kind := cast(float32)(ifx smooth_straight_alpha then PageGpuKindSmoothStraightAlpha else PageGpuKindTextured)
+    base := PageGpuVertexPush(kind, texture,
         Vector2.{cast(float32)x1, cast(float32)y1},
         Vector2.{cast(float32)u1, cast(float32)v1},
         params, extra, tint, tint)
     if base < 0 { return false }
-    PageGpuVertexPush(PageGpuKindTextured, texture,
+    PageGpuVertexPush(kind, texture,
         Vector2.{cast(float32)x2, cast(float32)y2},
         Vector2.{cast(float32)u2, cast(float32)v2},
         params, extra, tint, tint)
-    PageGpuVertexPush(PageGpuKindTextured, texture,
+    PageGpuVertexPush(kind, texture,
         Vector2.{cast(float32)x3, cast(float32)y3},
         Vector2.{cast(float32)u3, cast(float32)v3},
         params, extra, tint, tint)

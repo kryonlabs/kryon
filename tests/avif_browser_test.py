@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the real Canvas/DOM image boundary in private headless Firefox."""
+"""Run the real Canvas/DOM image boundary in private Firefox/Xvfb."""
 import os
 import subprocess
 from browser_behavior import ROOT, environment, EMCC, BIN, ZIRAN
@@ -8,7 +8,8 @@ work = ROOT / 'build/scratch/avif-browser'
 work.mkdir(parents=True, exist_ok=True)
 generated = work / 'generated'
 command = [BIN/'zi2c', '--no-main','--define','PLATFORM_WEB','--root',ROOT/'tests',
-           '--module-path',ROOT/'src/backend','--module-path',ZIRAN/'std',
+           '--module-path',ROOT/'src/backend','--module-path',ROOT/'src/ui',
+           '--module-path',ZIRAN/'std',
            '-o',generated,ROOT/'tests/avif_browser_behavior.zi']
 if not os.environ.get('AVIF_BROWSER_PREBUILT'):
     subprocess.run(list(map(str,command)),env=environment,check=True)

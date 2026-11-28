@@ -45,14 +45,18 @@ zx_window_checked: [4]string = .["window", "app", "app_types", "zx_window"];
 // which asks its host for nothing but the window, its events, clearing and
 // presenting. The lists are exact, so no font measurement, text, raster or
 // frame module or capability can come with them.
-zx_window_modules: [3]string = .["window", "app", "zx_window"];
+// An explicit source outside manifest module_roots has a private, stable
+// source identity in bundles; it does not publish its filename as an export.
+zx_window_modules: [3]string = .["root__source_0afb0c00a3491466609d4c963e30d76b61cf2ef952dd1dda6c4692b2644386db", "app", "zx_window"];
 zx_window_capabilities: [5]string = .["ZxWindowOpenHost", "ZxWindowEventHost", "ZxWindowClearHost",
 "ZxWindowPresentHost", "ZxWindowCloseHost"];
 
 // The checked program of an empty window on the web: the window, kryon/app,
-// its types, the page window and the page it opens.
-web_window_checked: [10]string = .["window", "app", "app_types", "page_window", "page_core",
-"page_geometry", "std_web", "std_text_buffer", "std_number_text", "std_byte_text_linux"];
+// its types, the page window and its GPU presenter. Clearing an empty page
+// needs the presenter and geometry, but no widget or frame loop.
+web_window_checked: [13]string = .["window", "app", "app_types", "page_window", "page_core",
+"page_geometry", "page_gpu", "geometry", "drawing_props",
+"std_web", "std_text_buffer", "std_number_text", "std_byte_text_linux"];
 
 // What a web program that warps or smooths no picture carries none of.
 not_in_a_plain_page: [5]string = .["image", "lanczos_cache", "std_resample", "page_mesh",
@@ -379,7 +383,7 @@ main :: () -> s32 {
 
     // A hosted program that builds its own menu bar from kryon/menu's props,
     // types and state carries no retained menu, tree or paint queue.
-    hosted_menu_modules: [2]string = .["hosted_menu_types", "menu_props"]
+    hosted_menu_modules: [2]string = .["root__source_a06dad4522a7c0d6c38f470f6efcdc4d49bac5104e4330d7340978297d00f2b7", "menu_props"]
     no_capabilities: []string
     if !BundleHostedProgram(ziran, "hosted_menu_types:Main", "tests/hosted_menu_types.zi",
         "build/test/pay-per-import/hosted-menu.zx", "build/test/pay-per-import/hosted-menu.lir") {
@@ -391,7 +395,7 @@ main :: () -> s32 {
 
     // The same holds for kryon/layout's behavior and kryon/toolbar's props
     // and behavior.
-    hosted_layout_modules: [3]string = .["hosted_layout_toolbar", "layout_behavior", "toolbar_behavior"]
+    hosted_layout_modules: [3]string = .["root__source_9bc2d353131db7e5168dc2e9e9e33f7fa03473dae58f76474a8f4d7588dfc8cb", "layout_behavior", "toolbar_behavior"]
     if !BundleHostedProgram(ziran, "hosted_layout_toolbar:Main", "tests/hosted_layout_toolbar.zi",
         "build/test/pay-per-import/hosted-layout.zx", "build/test/pay-per-import/hosted-layout.lir") {
         Fail("hosted layout and toolbar (zx)", "does not bundle", "tests/hosted_layout_toolbar.zi")
@@ -455,9 +459,10 @@ main :: () -> s32 {
         Expect("image", JoinPath(image, "build/generated/desktop/c"), image_present[:], image_absent[:])
     }
 
-    textfield_present: [5]string = .["textfield", "text_request", "text_input_platform",
-    "text_boundary", "scroll_device"]
-    textfield_absent: [1]string = .["video_linux"]
+    // The single-line TSX screen no longer shares a native preparation
+    // function with TextArea, so it carries no multiline scroll behavior.
+    textfield_present: [4]string = .["textfield", "text_request", "text_input_platform", "text_boundary"]
+    textfield_absent: [2]string = .["video_linux", "scroll_device"]
     if !BuildFrame(ziran, textfield) {
         Fail("textfield", "does not build", "examples/textfield")
     } else {

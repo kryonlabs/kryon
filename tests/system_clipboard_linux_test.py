@@ -3,7 +3,8 @@
 xclip owns the clipboard of a private Xvfb display, offering only image/png.
 A desktop probe presses Ctrl+V in its focused TextField: the field reports a
 paste that found no text, and the probe reads the image with
-SystemClipboardImage. A large image arrives in INCR increments. The probe
+SystemClipboardImage. A large image arrives in INCR increments. The field is
+composed through Kryon's public typed TSX TextField component. The probe
 draws only its own window, and the inherited display is never used.
 """
 
@@ -25,6 +26,7 @@ ZIRAN = str(ZIRAN_ROOT / "build/bin/ziran")
 
 APP = '''Desktop :: #import "kryon/desktop_runtime";
 TextField :: #import "kryon/text_field";
+FieldScreen :: #import "field_screen";
 #import "kryon/key_input"
 #import "kryon/session"
 #import "kryon/tree"
@@ -126,17 +128,9 @@ main :: () -> s32 {
         Desktop.BeginDesktopFrame()
         if BeginFrame(session, cast(u64)1, Desktop.DesktopViewport()) !=
             FrameStatus.FrameOk { return 4 }
-        typed: [64]u8
-        field: TextField.Props
-        field.key = cast(u64)7
-        field.bounds = Rectangle.{10.0, 10.0, 300.0, 32.0}
-        field.value = "keep"
-        field.anchor = 0
-        field.cursor = 4
-        field.focused = true
-        field.input = TextFieldInputFor(KeyboardTake(session),
-            KeyboardModifiers(session), TypedTextTake(session, typed[:]))
-        result: TextField.Result = TextField.Draw(session, field)
+        // The focused field is composed by the TSX screen through the
+        // public typed TextField component.
+        result: TextField.Result = FieldScreen.FieldFrame(session)
         if EndFrame(session) != FrameStatus.FrameOk { return 5 }
         if !Desktop.EndDesktopFrame() { return 6 }
         if frame == 0 { Say(2, "ready") }
@@ -154,6 +148,37 @@ main :: () -> s32 {
         frame += 1
     }
     return 9
+}
+'''
+
+# The probe's focused field is composed in TSX through Kryon's public typed
+# TextField component; the native draw stays package-private inside Kryon.
+FIELD_SCREEN = '''import { Session } from "kryon/session";
+import { Result } from "kryon/text_field";
+import { ControlledTextField } from "kryon/tsx/text_field";
+import * as Model from "field_model";
+
+export function FieldFrame(session: Session): Result {
+    const input = Model.FieldInput(session);
+    return ControlledTextField({session: session, props: {
+        key: u64(7), bounds: {x: 10.0, y: 10.0, width: 300.0, height: 32.0},
+        value: "keep", anchor: s32(0), cursor: s32(4), focused: true, input: input}});
+}
+'''
+
+# The typed-text scratch and per-frame input capture stay in the model,
+# matching the maintained TextField example's model/screen split.
+FIELD_MODEL = '''#import "kryon/key_input"
+#import "kryon/session"
+#import "kryon/tree"
+#import "kryon/tree_input"
+TextField :: #import "kryon/text_field";
+
+typed: [64]u8;
+
+FieldInput :: (session: Session) -> TextField.Input {
+    return TextFieldInputFor(KeyboardTake(session),
+        KeyboardModifiers(session), TypedTextTake(session, typed[:]))
 }
 '''
 
@@ -290,6 +315,8 @@ def main():
             "[overrides]\n" + "".join(f'{key} = "{value}"\n' for key, value in overrides.items())
         ))
         (project / "src/app.zi").write_text(APP)
+        (project / "src/field_screen.tsx").write_text(FIELD_SCREEN)
+        (project / "src/field_model.zi").write_text(FIELD_MODEL)
         env = private_environment()
         run([ZIRAN, "lock"], project, env)
         generated = project / "generated"

@@ -39,6 +39,16 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Author the HTML/CSS guide and checked widget catalogue in native TSX. Verify
+  catalogue props and scoped children against the real package exports, and keep
+  deterministic previews on the selected TSX application entry.
+- Keep hosted frame-type imports independent of standalone host loops. Preserve
+  native text-edit borrows through staged updates and exercise the current TSX
+  entry contract in cursor, clipboard, focus, route, image and Android fixtures.
+- Filter straight-alpha browser images in premultiplied space so transparent
+  texels cannot bleed color. Preserve texture upload bytes and verify rollback,
+  release, real GPU glyph transforms and rendering across three display scales.
+
 - Reduce native animation uploads by grouping triangle row spans and uploading
   managed images directly from their retained premultiplied pixels.
 

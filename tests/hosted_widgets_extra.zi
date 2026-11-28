@@ -1,0 +1,13 @@
+#import "session"
+Spinbox :: #import "kryon/spinbox";
+TimePicker :: #import "kryon/time_picker";
+
+#program_export
+TimePickerHostedHost :: (session: Session, props: TimePicker.Props) -> TimePicker.TimePickerResult {
+    return TimePicker.TimePickerResult.{.value = props.value + 1, .changed = session.slot == 4}
+}
+
+#program_export
+SpinboxHostedHost :: (session: Session, props: Spinbox.Props) -> Spinbox.SpinboxStepResult {
+    return Spinbox.SpinboxStepResult.{.value = props.value + 1, .changed = session.slot == 4}
+}

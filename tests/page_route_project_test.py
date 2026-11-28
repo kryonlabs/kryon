@@ -81,15 +81,15 @@ with tempfile.TemporaryDirectory(prefix="canvas-project-", dir=ROOT / "build") a
         '    ReplaceRoute(*target[0])\n'
         '    return Same(GetRouteHash(), "#round") && Same(GetRouteQuery(), "?probe=1")\n}\n'
     )
-    (project / "src/app.tsx").write_text('''import { Rectangle } from "kryon/geometry";
-import { Session } from "kryon/session";
+    (project / "src/app.tsx").write_text('''import * as App from "kryon/app";
 import { WindowQuit } from "kryon/window";
 import { CheckBrowserRoute } from "route_probe";
 
-export function Frame(session: Session, viewport: Rectangle): s32 {
+function Frame(_frame: App.Frame): void {
     if (CheckBrowserRoute()) { WindowQuit(); }
-    return s32(0);
 }
+
+export function main(): s32 { return App.Run({title: "route_probe"}, Frame); }
 ''')
     run([ZIRAN, "lock"], project)
     run([ZIRAN, "tool", "kryon", "build", "--profile", "web"], project)

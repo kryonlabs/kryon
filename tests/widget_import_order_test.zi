@@ -1,3 +1,4 @@
+Screen :: #import "widget_import_order_screen";
 ForeignNavigation :: #import "navigation";
 Image :: #import "kryon/image";
 Layout :: #import "kryon/layout";
@@ -25,12 +26,11 @@ main :: () -> s32 {
     unused Toolbar.BottomIconRowButtonBoundsFor(row, 0)
     unused Scroll.ScrollClamp(10, Scroll.ScrollMax(100, 40))
     session := SessionOpen()
-    Text.Draw(session, Text.Props.{.key = Layout.KeyHash("text"), .text = "Probe"})
-    Image.Draw(session, Image.Props.{.key = Layout.KeyHash("image")})
+    Screen.Draw(session, Layout.KeyHash("text"), Layout.KeyHash("image"))
     unused TextMeasure.TextWidth(session, Text.Props.{})
     unused ImageShowingOf(session, Image.Props.{})
     items: [1]Navigation.NavigationBarItem
-    unused Navigation.Draw(session, Navigation.Props.{}, items[:])
+    unused Screen.DrawNavigation(session, Navigation.Props.{}, items[:])
     SessionClose(session)
     return 0
 }

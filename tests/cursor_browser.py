@@ -51,11 +51,12 @@ class Browser:
         # Chromium's temporary Unix socket must stay below the 108-byte limit.
         environment['TMPDIR'] = str(profile)
         self.log = (profile / 'chromium.log').open('wb')
+        # The actual Canvas renderer requires WebGL2 on this private browser.
         self.process = subprocess.Popen(
             ['sh', '-c', 'exec 3<&0 4>&1 "$@" </dev/null >/dev/null', 'chromium',
              os.environ.get('CHROMIUM', 'chromium'), '--headless', '--no-sandbox',
-             '--disable-gpu', '--disable-webgl', '--disable-software-rasterizer',
-             '--disable-gpu-compositing', '--use-gl=disabled', '--disable-dev-shm-usage',
+             '--enable-unsafe-swiftshader', '--enable-webgl',
+             '--use-gl=angle', '--use-angle=swiftshader', '--disable-dev-shm-usage',
              '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files',
              '--remote-debugging-pipe', '--user-data-dir=' + str(profile), 'about:blank'],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, env=environment)

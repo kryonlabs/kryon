@@ -206,6 +206,129 @@ def drive(mode):
             x.XCloseDisplay(connection)
     print(f'Private Xvfb {mode}: premultiplied bitmaps, app and pointing cursors, hover marks, steady repeats, cached switching, hotspots, hide/missing/refused, leave, focus and exit passed',flush=True)
 
+
+# The fixture owns native cursor state; all visible composition and both
+# program entry points use the ordinary TSX frontend.
+CURSOR_STATE = r'''#import "kryon/session"
+#import "kryon/cursor"
+#if #defined(KRYON_HOSTED_UI) {
+    #import "kryon/pointer_input"
+    PointerX :: (session: Session) -> float32 { unused session; return SamplePointer().x }
+} else {
+    #import "kryon/tree_input"
+    PointerX :: (session: Session) -> float32 { return PointerSample(session).x }
+}
+mode: s32 = 1;
+frame: s32;
+started: bool;
+changed: bool;
+Hand :: () -> CursorProps {
+    return CursorProps.{.asset_path = "assets/hand.png", .width = 32, .height = 24, .hotspot_x = 3, .hotspot_y = 5}
+}
+Tool :: () -> CursorProps {
+    return CursorProps.{.asset_path = "assets/tool.png", .width = 32, .height = 24, .hotspot_x = 4, .hotspot_y = 20}
+}
+StartNative :: () -> s32 {
+    #if !#defined(KRYON_HOSTED_UI) {
+        if !started && !CursorSetDefault(CursorProps.{.asset_path = "assets/app.png", .width = 32, .height = 32,
+            .hotspot_x = 7, .hotspot_y = 1}) { return 9 }
+        if !started && !CursorSetPointing(CursorProps.{.asset_path = "assets/point.png", .width = 32, .height = 32,
+            .hotspot_x = 8, .hotspot_y = 1}) { return 11 }
+    }
+    return 0
+}
+Advance :: (key: s32) {
+    changed = !started
+    started = true
+    if key >= 49 && key <= 57 { mode = key - 48; changed = true }
+    frame += 1
+}
+Request :: (session: Session) -> s32 {
+    if mode == 9 {
+        if changed && !CursorSet(session, CursorProps.{}) { return 9 }
+    } else if mode == 1 {
+        if !CursorSet(session, Hand()) { return 1 }
+    } else if mode == 7 {
+        if !CursorSet(session, ifx frame % 2 == 0 then Hand() else Tool()) { return 7 }
+    } else if changed {
+        if mode == 2 && !CursorSet(session, CursorProps.{.hidden = true}) { return 2 }
+        if mode == 3 && !CursorSet(session, CursorProps.{}) { return 3 }
+        if mode == 4 { unused CursorSet(session, CursorProps.{.asset_path = "assets/missing.png", .width = 32, .height = 24}) }
+        if mode == 5 {
+            moved := Hand()
+            moved.hotspot_x = 9
+            if !CursorSet(session, moved) { return 5 }
+        }
+        if mode == 6 && CursorSet(session, CursorProps.{.asset_path = "assets/hand.png", .width = 129, .height = 24}) { return 6 }
+        if mode == 8 && !CursorSet(session, Tool()) { return 8 }
+    }
+    return 0
+}
+'''
+
+CURSOR_SCREEN = r'''import * as State from "cursor_state";
+import { Session } from "kryon/session";
+import { Rectangle } from "kryon/geometry";
+import { CursorHover, CursorShape } from "kryon/cursor";
+import { Box } from "kryon/tsx/box";
+import { Press } from "kryon/tsx/press";
+
+export function Draw(session: Session, viewport: Rectangle, key: s32): s32 {
+    State.Advance(key);
+    <Box session={session} props={{key: u64(2n), bounds: viewport, fill: {r: u8(240), g: u8(240), b: u8(240), a: u8(255)}}}/>;
+    const status = State.Request(session);
+    if (status !== s32(0)) { return status; }
+    if (State.mode === s32(9)) {
+        <Press session={session} props={{key: u64(3n), id: s32(3), label: "Press",
+            bounds: {x: viewport.x, y: viewport.y, width: viewport.width / 4, height: viewport.height}}}/>;
+        <Press session={session} props={{key: u64(4n), id: s32(4), label: "Off the shape",
+            bounds: {x: viewport.x + viewport.width * 0.375, y: viewport.y,
+                width: viewport.width / 4, height: viewport.height}, cursor: s32(CursorShape.CursorArrow)}}/>;
+        if (State.PointerX(session) >= viewport.x + viewport.width * 0.75 &&
+            !CursorHover(session, s32(CursorShape.CursorClickable))) { return s32(10); }
+    }
+    return s32(0);
+}
+
+'''
+
+CURSOR_APP = r'''import * as App from "kryon/app";
+import * as State from "cursor_state";
+import { Session } from "kryon/session";
+import { KeyboardTake } from "kryon/tree_input";
+import { WindowQuit } from "kryon/window";
+import { Draw } from "screen";
+
+let result: s32 = s32(0);
+
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    result = State.StartNative();
+    if (result === s32(0)) { result = Draw(session, frame.viewport, KeyboardTake(session)); }
+    if (result !== s32(0)) { WindowQuit(); }
+}
+
+export function main(): s32 {
+    const status = App.Run({title: "cursor_probe"}, Frame);
+    return status === s32(0) ? result : status;
+}'''
+
+CURSOR_HOSTED = r'''import * as App from "kryon/app_context";
+import * as Protocol from "kryon/app_protocol";
+import { Draw } from "screen";
+
+export function main(): s32 {
+    const mode = App.AppMode();
+    if (mode === Protocol.APP_IDENTIFY) {
+        App.AppIdentity("cursor.probe");
+        App.AppDescribe("Cursor probe", "");
+        return Protocol.APP_PROTOCOL;
+    }
+    if (mode !== Protocol.APP_FRAME) { return s32(0); }
+    return Draw(App.AppSession(), App.AppBounds(), App.AppKey());
+}
+'''
+
 def main():
     OUTPUT.mkdir(parents=True,exist_ok=True)
     run(['git','check-ignore',OUTPUT/'probe'])
@@ -219,10 +342,14 @@ def main():
         image.paste(Image.new('RGBA',(896,896),(255,255,255,96)),(64,64))
         image.paste(Image.new('RGBA',(768,768),(*colour,255)),(128,128))
         image.save(OUTPUT/f'assets/{name}.png')
-    shutil.copyfile(ROOT/'tests/cursor_app.zi',OUTPUT/'src/app.zi')
+    (OUTPUT/'src/app.zi').unlink(missing_ok=True)
+    (OUTPUT/'src/cursor_state.zi').write_text(CURSOR_STATE)
+    (OUTPUT/'src/screen.tsx').write_text(CURSOR_SCREEN)
+    (OUTPUT/'src/app.tsx').write_text(CURSOR_APP)
+    (OUTPUT/'src/hosted.tsx').write_text(CURSOR_HOSTED)
     (OUTPUT/'ziran.toml').write_text(pinned('''[package]
 name = "cursor_probe"
-entry = "src/app.zi"
+entry = "src/app.tsx"
 module_roots = ["src"]
 bridge_modules = ["app"]
 
@@ -282,8 +409,8 @@ assets = "assets"
             run([ZIRAN,'tool','kryon','build','--profile','desktop'],OUTPUT)
         else:
             run([ZIRAN,'bundle','--project','--define','KRYON_HOSTED_UI',
-                 '--entry','app:main','--asset-dir','assets=assets',
-                 '-o',OUTPUT/'build/cursor_probe-portable.zx','src/app.zi'],OUTPUT)
+                 '--entry','hosted:main','--asset-dir','assets=assets',
+                 '-o',OUTPUT/'build/cursor_probe-portable.zx','src/hosted.tsx'],OUTPUT)
             run([ROOT/'build/bin/zx','--check',OUTPUT/'build/cursor_probe-portable.zx'])
             for invalid in ('relative',str(OUTPUT/'missing-cursor-tmp'),'/'+'x'*4096):
                 rejected=subprocess.run([ROOT/'build/bin/zx',OUTPUT/'build/cursor_probe-portable.zx'],

@@ -4,6 +4,9 @@
 // loops import app_types by name: a `using` import would keep an unrun loop
 // in the checked program.
 using Types :: #import "app_types";
+// Hosted components share frame types with standalone applications, while
+// their owner supplies the window and event loop.
+#if !#defined(KRYON_HOSTED_UI) {
 ANDROID_HOST :: OS == .ANDROID || #defined(ANDROID_BUILD) || #defined(PLATFORM_ANDROID) || #defined(__ANDROID__)
 DESKTOP_HOST :: OS == .WINDOWS || OS == .LINUX
 
@@ -41,4 +44,5 @@ Show :: (window: Window) -> s32 {
 // Runs the program's frames: `draw` builds each frame's widgets.
 Run :: (window: Window, draw: Draw) -> s32 {
     return FrameHost.Run(window, draw)
+}
 }

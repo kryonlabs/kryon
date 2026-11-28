@@ -274,7 +274,7 @@ PageDrawTexture :: (id: s32, sx: float64, sy: float64, sw: float64, sh: float64,
     PageGpuTextureQuad(page_textures[slot].texture, dx, dy, dest_w, dest_h,
         ox, oy, rotation, flip_x, flip_y, source_x, source_y, source_w, source_h,
         cast(float64)page_textures[slot].width, cast(float64)page_textures[slot].height,
-        tint)
+        tint, filter != 0 && !page_textures[slot].target)
 }
 
 // Draws one triangle of a texture: the source points (u, v) of its three
@@ -294,7 +294,8 @@ PageDrawTextureTriangle :: (id: s32, x0: float64, y0: float64, x1: float64,
     unused PageGpuTexturedTriangle(page_textures[slot].texture,
         x0, y0, u0 / cast(float64)page_textures[slot].width, v0 / cast(float64)page_textures[slot].height,
         x1, y1, u1 / cast(float64)page_textures[slot].width, v1 / cast(float64)page_textures[slot].height,
-        x2, y2, u2 / cast(float64)page_textures[slot].width, v2 / cast(float64)page_textures[slot].height, tint)
+        x2, y2, u2 / cast(float64)page_textures[slot].width, v2 / cast(float64)page_textures[slot].height,
+        tint, filter != 0 && !page_textures[slot].target)
 }
 
 PageMin3 :: (a: float64, b: float64, c: float64) -> float64 {

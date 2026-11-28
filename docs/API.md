@@ -41,6 +41,10 @@ tree. Hosted `kryon/menu` keeps the menu's props, types and state; its menu
 bar `Draw` comes only with a local tree. Pointer and keyboard sampling remain
 separate imports.
 
+Hosted modules may import `kryon/app` for its checked `Frame`, `Window` and
+`Draw` types. `Show` and `Run` belong to standalone application entries; a
+hosted component uses its owner's window and event loop.
+
 Rendering hosts that retain pixels can call `CommitFrameDamaged(session)` to
 commit the tree and compare paint while leaving changed commands queued. An
 unchanged result needs no raster work; a partial result supplies its damage

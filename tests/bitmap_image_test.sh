@@ -6,7 +6,7 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out="$repo/build/scratch/bitmap-image"
 mkdir -p "$out"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS SESSION_MANAGER
-export YUE_DESKTOP_RECOVERY=0
+export HARMONY_DESKTOP_RECOVERY=0 YUE_DESKTOP_RECOVERY=0
 source="$repo/tests/bitmap_image_test.zi"
 set -- --bind raster:RasterLine=pixmap:RasterLine \
     --bind raster_shape:RasterRoundedRectangle=pixmap:RasterRoundedRectangle \

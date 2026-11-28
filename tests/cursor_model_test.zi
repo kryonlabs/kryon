@@ -43,7 +43,25 @@ Answer :: () -> s32 {
     TreeStart(a, cast(u64)1, .{0.0, 0.0, 100.0, 100.0})
     if !TreeFinish(a) || !CursorRequested(a) { return 11 }
     // Repeating the request changes nothing; the empty request withdraws it.
-    before := CursorGet(a)
+    // CursorGet borrows its stored path. Keep an owned byte snapshot so the
+    // repeated CursorSet cannot invalidate the value used for comparison.
+    before: CursorProps
+    before_path: [4096]u8
+    before_count: s64
+    {
+        snapshot := CursorGet(a)
+        before_count = snapshot.asset_path.count
+        for index: cast(s64)0..before_count - 1 {
+            before_path[index] = snapshot.asset_path[index]
+        }
+        before.width = snapshot.width
+        before.height = snapshot.height
+        before.hotspot_x = snapshot.hotspot_x
+        before.hotspot_y = snapshot.hotspot_y
+        before.hidden = snapshot.hidden
+        before.shape = snapshot.shape
+    }
+    before.asset_path = TextFromBytes(before_path[:before_count])
     if !CursorSet(a, before) || !CursorPropsSame(CursorGet(a), before) { return 12 }
     if !CursorSet(a, .{}) || CursorRequested(a) || CursorGet(a).asset_path != "" { return 13 }
     // Without an application cursor every session shows its widget shape.

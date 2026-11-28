@@ -33,12 +33,7 @@ ENV.setdefault('EM_CACHE', str(ROOT / 'build/emscripten-cache'))
 # Lanczos resizes up, down, along one axis and along both, of a fixed noise
 # picture; the app publishes an FNV-1a hash of each result, first with the
 # best kernels and then with the scalar ones.
-APP = '''App :: #import "kryon/app"
-#import "kryon/geometry"
-#import "kryon/session"
-#import "Window"
-// main is the only entry: the frame reports the resize hashes once,
-// then quits the host loop and main reports success.
+RESAMPLE = '''// Native pixel processing publishes hashes once; TSX owns the frame and entry.
 #import "std/resample"
 #import "std/web"
 #import "std/vec"
@@ -72,8 +67,7 @@ Hashes :: (text: *Vec(u8)) {
         Resized(128, 128, 128, 77), Resized(200, 50, 61, 50), Resized(33, 300, 200, 31))
 }
 
-Frame :: (frame: App.Frame) {
-    unused frame
+ReportHashes :: () {
     if !reported {
         reported = true
         text: Vec(u8)
@@ -86,13 +80,20 @@ Frame :: (frame: App.Frame) {
         WebSet(WebGlobal, WebName("kryonResample"), WebText(BuilderFinish(text)))
         WebEnd(scope)
     }
-    WindowQuit()
-    return
+}
+'''
+
+APP = '''import * as App from "kryon/app";
+import { WindowQuit } from "kryon/window";
+import { ReportHashes } from "resample_probe";
+
+function Frame(_frame: App.Frame): void {
+    ReportHashes();
+    WindowQuit();
 }
 
-main :: () -> s32 {
-    App.Run(App.Window.{.title = "simd probe"}, Frame)
-    return 0
+export function main(): s32 {
+    return App.Run({title: "simd probe"}, Frame);
 }
 '''
 
@@ -113,7 +114,7 @@ def build():
     shutil.rmtree(project, ignore_errors=True)
     (project / 'src').mkdir(parents=True)
     (project / 'ziran.toml').write_text(pinned(
-        '[package]\nname = "simd_probe"\nentry = "src/app.zi"\n'
+        '[package]\nname = "simd_probe"\nentry = "src/app.tsx"\n'
         'module_roots = ["src"]\nbridge_modules = ["app"]\n\n'
         '[toolchain]\ngit = "https://github.com/ziranlang/ziran.git"\nref = "master"\n\n'
         '[dependencies.kryon]\ngit = "https://github.com/kryonlabs/kryon.git"\nref = "master"\n\n'
@@ -121,7 +122,8 @@ def build():
         '[tool.kryon.profiles.web]\nbackend = "canvas"\n'))
     (project / 'ziran.local.toml').write_text(kryon_only(
         f'[overrides]\nkryon = "{ROOT}"\nziran = "{ZIRAN_ROOT}"\n'))
-    (project / 'src/app.zi').write_text(APP)
+    (project / 'src/resample_probe.zi').write_text(RESAMPLE)
+    (project / 'src/app.tsx').write_text(APP)
     for command in ([ZIRAN, 'lock'], [ZIRAN, 'tool', 'kryon', 'build', '--profile', 'web']):
         subprocess.run(list(map(str, command)), cwd=project, env=ENV, check=True, timeout=1200)
     return project / 'build/simd_probe-web.html'

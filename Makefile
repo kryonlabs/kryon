@@ -726,7 +726,7 @@ test: desktop-windows-test
 .PHONY: desktop-audio-test
 desktop-audio-test:
 	@rm -rf build/test/desktop-audio
-	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="-lopus" \
+	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="$(DESKTOP_AUDIO_LIBS)" \
 		"$(ZIRAN_BIN)" run --target=c tests/desktop_audio_test.zi -- build/test/desktop-audio
 test: desktop-audio-test
 
@@ -748,9 +748,9 @@ $(MP3_A): ziran.lock
 # MPEG audio streamed through the mixer equals std/audio_mp3's own decode of the
 # audio package's fixtures, and plays as asset audio, with no audio device.
 .PHONY: desktop-audio-mp3-test
-desktop-audio-mp3-test: $(MP3_A)
+desktop-audio-mp3-test:
 	@rm -rf build/test/desktop-audio-mp3
-	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="-L$(MP3_DIR) -lziran_mp3 -lopus -lm" \
+	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="$(DESKTOP_AUDIO_LIBS)" \
 		"$(ZIRAN_BIN)" run --target=c tests/desktop_audio_mp3_test.zi -- \
 		"$(AUDIO_PACKAGE)/tests/fixtures/mp3" build/test/desktop-audio-mp3
 test: desktop-audio-mp3-test
@@ -767,12 +767,17 @@ $(VORBIS_A): ziran.lock
 		-DZIRAN_STDLIB="$(ZIRAN_ROOT)/std" -DAUDIO_CORE_VORBIS=ON > $(VORBIS_DIR)/configure.log
 	@cmake --build $(VORBIS_DIR) --target vorbisfile > $(VORBIS_DIR)/build.log
 
+# media_audio_desktop registers all native decoders. Each mixer fixture links
+# the same archives, even when that fixture exercises only one encoded format.
+DESKTOP_AUDIO_LIBS = -L$(MP3_DIR) -L$(VORBIS_DIR) -lziran_mp3 -lvorbisfile -lvorbis -logg -lopus -lm
+desktop-audio-test desktop-audio-mp3-test desktop-audio-vorbis-test: $(MP3_A) $(VORBIS_A)
+
 # Ogg Vorbis streamed through the mixer equals std/vorbis_linux's own decode of
 # the audio package's fixtures, and plays as asset audio, with no audio device.
 .PHONY: desktop-audio-vorbis-test
-desktop-audio-vorbis-test: $(VORBIS_A)
+desktop-audio-vorbis-test:
 	@rm -rf build/test/desktop-audio-vorbis
-	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="-L$(VORBIS_DIR) -lvorbisfile -lvorbis -logg -lopus -lm" \
+	@env -u DISPLAY -u WAYLAND_DISPLAY LDLIBS="$(DESKTOP_AUDIO_LIBS)" \
 		"$(ZIRAN_BIN)" run --target=c tests/desktop_audio_vorbis_test.zi -- \
 		"$(AUDIO_PACKAGE)/tests/fixtures/vorbis" build/test/desktop-audio-vorbis
 test: desktop-audio-vorbis-test

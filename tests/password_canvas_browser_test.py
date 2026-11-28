@@ -44,8 +44,8 @@ class Browser:
         self.process = subprocess.Popen(
             ['sh', '-c', 'exec 3<&0 4>&1 "$@" </dev/null >/dev/null', 'chromium',
              os.environ.get('CHROMIUM', 'chromium'), '--headless', '--no-sandbox',
-             '--disable-gpu', '--disable-webgl', '--disable-software-rasterizer',
-             '--disable-gpu-compositing', '--use-gl=disabled',
+             '--enable-unsafe-swiftshader', '--enable-webgl',
+             '--use-gl=angle', '--use-angle=swiftshader',
              '--disable-dev-shm-usage', '--no-first-run',
              '--no-default-browser-check', '--remote-debugging-pipe',
              '--user-data-dir=' + str(profile), 'about:blank'],

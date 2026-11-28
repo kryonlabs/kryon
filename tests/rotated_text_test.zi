@@ -20,10 +20,12 @@ FrameText :: (session: Session, angle: float32) -> bool {
         .text="Diagonal",.size=32,.rotation=angle,.origin=.{70.0,16.0},.wrap=.TextWrapNone}
     if TextMeasure.TextWidth(session,props) <= 80 { return false }
     Text.Draw(session,props)
-    command := PendingPaintAt(session,0)
-    if command.font != 32 || command.rotation != angle || command.origin.x != 130.0 || command.origin.y != 116.0 { return false }
-    area: Rectangle
-    if !PaintCommandArea(command,*area) || area.width <= 0.0 || area.height <= 0.0 { return false }
+    {
+        command := PendingPaintAt(session,0)
+        if command.font != 32 || command.rotation != angle || command.origin.x != 130.0 || command.origin.y != 116.0 { return false }
+        area: Rectangle
+        if !PaintCommandArea(command,*area) || area.width <= 0.0 || area.height <= 0.0 { return false }
+    }
     return EndFrame(session) == .FrameOk
 }
 

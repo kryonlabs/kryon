@@ -23,6 +23,14 @@ try:
         (project / f'src/{name}.zi').write_text(source)
     def run(args):
         subprocess.run([str(arg) for arg in args], cwd=project, check=True)
+    (project / 'src/toast_action_screen.tsx').write_text('''import { Session } from "kryon/session";
+import * as NativeToast from "kryon/toast";
+import { Toast } from "kryon/tsx/toast";
+
+export function Submit(session: Session, props: NativeToast.Props): NativeToast.ToastResult {
+    return <Toast session={session} props={props}/>;
+}
+''')
     entry = 'toast_action_test:main'
     source = project / 'src/toast_action_test.zi'
     ir = work / 'ir'

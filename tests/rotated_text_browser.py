@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Verify real Canvas transforms and DOM text styles in private headless Chromium.
+"""Verify submitted WebGL2 text transforms and glyph pixels in private Chromium.
 
-Uses only its DevTools pipe and never captures pixels.
+Uses its DevTools pipe and reads only the fixture's private framebuffer.
 """
 
 import json
@@ -25,8 +25,8 @@ for name in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "GDK_DISPLAY", "DBUS_SE
 environment["YUE_DESKTOP_RECOVERY"] = "0"
 browser = subprocess.Popen(
     ["sh", "-c", 'exec 3<&0 4>&1 "$@" </dev/null >/dev/null', "chromium",
-     os.environ.get("CHROMIUM", "chromium"), "--headless", "--no-sandbox", "--disable-gpu",
-     "--disable-webgl", "--use-gl=disabled",
+     os.environ.get("CHROMIUM", "chromium"), "--headless", "--no-sandbox", "--enable-unsafe-swiftshader",
+     "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader",
      "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check",
      "--remote-debugging-pipe", "--user-data-dir=" + str(profile), "about:blank"],
     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=(profile / "chromium.log").open("wb"), env=environment)
@@ -83,15 +83,75 @@ try:
     command("Emulation.setDeviceMetricsOverride", width=640, height=480, deviceScaleFactor=1, mobile=False)
     command("Page.addScriptToEvaluateOnNewDocument", source=r"""
       globalThis.__rotatedCalls=[];
+      const glyphTextures=new WeakMap();
+      let pendingGlyph=null;
       for (const Type of [globalThis.CanvasRenderingContext2D,globalThis.OffscreenCanvasRenderingContext2D]) {
         if (!Type) continue;
         const draw=Type.prototype.fillText;
         Type.prototype.fillText=function(text,...args) {
-        if ((text==='Rotated' || text==='Horizontal') && __rotatedCalls.length<32) {
-          const m=this.getTransform();
-          __rotatedCalls.push({text,a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f,font:this.font});
-        }
+          if (text==='Rotated' || text==='Horizontal') pendingGlyph={text,font:this.font};
           return draw.call(this,text,...args);
+        };
+      }
+      const Type=globalThis.WebGL2RenderingContext;
+      if (Type) {
+        const upload=Type.prototype.texImage2D;
+        Type.prototype.texImage2D=function(...args) {
+          const result=upload.apply(this,args);
+          if (pendingGlyph) {
+            const texture=this.getParameter(this.TEXTURE_BINDING_2D);
+            if (texture) glyphTextures.set(texture,pendingGlyph);
+            pendingGlyph=null;
+          }
+          return result;
+        };
+        const draw=Type.prototype.drawElements;
+        Type.prototype.drawElements=function(mode,count,type,offset) {
+          const glyph=glyphTextures.get(this.getParameter(this.TEXTURE_BINDING_2D));
+          const observe=glyph && !__rotatedCalls.some(call=>call.text===glyph.text);
+          const viewport=observe ? this.getParameter(this.VIEWPORT) : null;
+          function pixels(gl) {
+            const data=new Uint8Array(viewport[2]*viewport[3]*4);
+            gl.readPixels(viewport[0],viewport[1],viewport[2],viewport[3],gl.RGBA,gl.UNSIGNED_BYTE,data);
+            return data;
+          }
+          const before=observe ? pixels(this) : null;
+          const result=draw.call(this,mode,count,type,offset);
+          if (observe) {
+            const after=pixels(this);
+            let changedPixels=0;
+            for (let at=0;at<after.length;at+=4) {
+              if (after[at]!==before[at] || after[at+1]!==before[at+1] ||
+                  after[at+2]!==before[at+2] || after[at+3]!==before[at+3]) changedPixels++;
+            }
+            // Read the actual submitted indices and the shader's bound attributes;
+            // the atlas fillText transform is unrelated to the final UI transform.
+            const indices=type===this.UNSIGNED_SHORT ? new Uint16Array(count) : new Uint32Array(count);
+            this.getBufferSubData(this.ELEMENT_ARRAY_BUFFER,offset,indices);
+            const program=this.getParameter(this.CURRENT_PROGRAM);
+            const previous=this.getParameter(this.ARRAY_BUFFER_BINDING);
+            const attribute=(name,size,vertex)=>{
+              const location=this.getAttribLocation(program,name);
+              const buffer=this.getVertexAttrib(location,this.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+              const stride=this.getVertexAttrib(location,this.VERTEX_ATTRIB_ARRAY_STRIDE);
+              const start=this.getVertexAttribOffset(location,this.VERTEX_ATTRIB_ARRAY_POINTER);
+              const values=new Float32Array(size);
+              this.bindBuffer(this.ARRAY_BUFFER,buffer);
+              this.getBufferSubData(this.ARRAY_BUFFER,start+vertex*stride,values);
+              return Array.from(values);
+            };
+            const vertices=[];
+            try {
+              for (const vertex of new Set(indices)) {
+                const matrix=attribute('aMatrix',4,vertex);
+                const origin=attribute('aOrigin',2,vertex);
+                vertices.push([...matrix,...origin]);
+              }
+            } finally { this.bindBuffer(this.ARRAY_BUFFER,previous); }
+            const [a,b,c,d,e,f]=vertices[0];
+            __rotatedCalls.push({...glyph,a,b,c,d,e,f,vertices,changedPixels});
+          }
+          return result;
         };
       }
     """)
@@ -114,8 +174,14 @@ try:
                             (rotated['e'],190-c*190+s*120),(rotated['f'],120-s*190-c*120),
                             (flat['a'],1),(flat['b'],0),(flat['c'],0),(flat['d'],1)]:
         assert abs(actual-expected)<.02,(rotated,flat,actual,expected)
+    assert rotated['changedPixels']>100 and flat['changedPixels']>100,(rotated,flat)
+    for call in (rotated,flat):
+        assert all(abs(value-call[key])<.02 for vertex in call['vertices']
+                   for value,key in zip(vertex,('a','b','c','d','e','f'))),call
     assert not diagnostics,diagnostics
     print(backend+': real renderer arbitrary angle, centre pivot, full font size and transform restoration PASS')
+    print('GPU glyph draw changed pixels: Rotated='+str(rotated['changedPixels'])+
+          ', Horizontal='+str(flat['changedPixels']))
 finally:
     try:
         command('Browser.close')

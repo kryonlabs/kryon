@@ -53,10 +53,12 @@ target_link_libraries(main PRIVATE z)
 ''')
     build = project / "build/link"
     shutil.rmtree(build, ignore_errors=True)
+    jobs = ENV.get("CMAKE_BUILD_PARALLEL_LEVEL")
+    decoder_jobs = [f"-DZIRAN_AVIF_DAV1D_JOBS={jobs}"] if kind == "avif" and jobs else []
     run(["cmake", "-S", project, "-B", build, "-G", "Ninja",
          f"-DCMAKE_TOOLCHAIN_FILE={ndk_root}/build/cmake/android.toolchain.cmake",
-         f"-DANDROID_ABI={abi}", "-DANDROID_PLATFORM=android-24"])
-    run(["cmake", "--build", build, "--parallel", "2"])
+         f"-DANDROID_ABI={abi}", "-DANDROID_PLATFORM=android-24", *decoder_jobs])
+    run(["cmake", "--build", build, "--parallel", jobs or "2"])
     targets = (build / "build.ninja").read_text()
     for target, expected in (("libavif.a", kind == "avif"),
                              ("libziran_webp_android.a", kind == "webp"), ("libaom.a", False)):
@@ -112,7 +114,7 @@ def main():
         kryon_test_project(project, overrides)
         native_frame = kind in ("native", "native-gles") or kind in PICTURE_MODES
         source = project / "src"
-        entry = source / ("selected.tsx" if kind == "native" else "selected.zi" if native_frame else "main.zi")
+        entry = source / ("selected.tsx" if native_frame else "main.zi")
         # Like the scaffold's glue, nothing in the graph calls this entry:
         # only Android's loader does, so generation must keep it explicitly.
         (source / "android_glue.zi").write_text('\n'.join([
@@ -131,26 +133,34 @@ def main():
                 'export function Frame(frame: App.Frame): void { Logic.Touch(); }',
                 'export function main(): s32 { return App.Run({}, Frame); }\n']))
         elif kind == "native-gles":
-            entry.write_text('\n'.join([
-                'App :: #import "kryon/app";',
-                '#import "kryon/geometry"',
-                '#import "kryon/android_egl"',
-                'Frame :: (frame: App.Frame) {',
-                '    unused frame',
-                '    EnableAndroidGlesComposition()',
-                '}',
-                'main :: () -> s32 { return App.Run(App.Window.{}, Frame) }\n']))
+            entry.write_text('''import * as App from "kryon/app";
+import { EnableAndroidGlesComposition } from "kryon/android_egl";
+
+function Frame(_frame: App.Frame): void {
+    EnableAndroidGlesComposition();
+}
+
+export function main(): s32 { return App.Run({}, Frame); }
+''')
         elif kind in PICTURE_MODES:
-            codec = f'#import "kryon/android_{kind}"' if kind != "pictures" else ""
-            entry.write_text('\n'.join([
-                'App :: #import "kryon/app";',
-                '#import "kryon/session"', '#import "kryon/geometry"',
-                'Image :: #import "kryon/image";', codec,
-                'Frame :: (frame: App.Frame) {',
-                '    session := Session.{.slot = frame.slot, .epoch = frame.epoch}',
-                '    Image.Draw(session, Image.Props.{ .key = 1, .bounds = frame.viewport, .asset_path = "image.png" })',
-                '}',
-                'main :: () -> s32 { return App.Run(App.Window.{}, Frame) }\n']))
+            codec = ""
+            check_codec = ""
+            if kind != "pictures":
+                codec = f'import * as Codec from "kryon/android_{kind}";\n'
+                check_codec = f'    if (!Codec.android_{kind}_registered) {{ return s32(1); }}\n'
+            entry.write_text(codec + '''import * as App from "kryon/app";
+import { Session } from "kryon/session";
+import { Image } from "kryon/tsx/image";
+
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    <Image session={session} props={{key: u64(1), bounds: frame.viewport, asset_path: "image.png"}}/>;
+}
+
+export function main(): s32 {
+''' + check_codec + '''    return App.Run({}, Frame);
+}
+''')
         if kind in ("runtime", "runtime-gles", "runtime-gles-armv7"):
             enable_gles = kind in GLES_MODES
             (source / "main.zi").write_text(

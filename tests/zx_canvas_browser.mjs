@@ -266,7 +266,8 @@ try {
     await delay(100);
   }
   assert(ready,'ZX image asset did not render: '+diagnostics+' '+errors);
-  assert(await evaluate('(()=>{const p=__zxGLPixels(10,10,1,1);if(!p||p[0]!==248||p[1]!==250||p[2]!==252)return false;return [...__zxGLPixels(40,128,300,40)].filter((v,i)=>i%4!==3&&v<100).length>30;})()'),'ZX background or text did not render');
+  // The bare bundle uses the same light canvas palette as the native player.
+  assert(await evaluate('(()=>{const p=__zxGLPixels(10,10,1,1);if(!p||p[0]!==255||p[1]!==255||p[2]!==255)return false;return [...__zxGLPixels(40,128,300,40)].filter((v,i)=>i%4!==3&&v<100).length>30;})()'),'ZX background or text did not render');
   const textPixels='Array.from(__zxGLPixels(40,128,300,40)).join(",")';
   const before=await evaluate(textPixels);
   const position=await evaluate('(()=>{const r=document.querySelector("canvas").getBoundingClientRect();return {x:r.x+100,y:r.y+70};})()');

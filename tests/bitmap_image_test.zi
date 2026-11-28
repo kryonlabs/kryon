@@ -19,6 +19,15 @@ Image :: #import "kryon/image";
     #import "page_texture"
     #import "page_core"
     #import "web"
+
+    BitmapRejectUpload :: #string JS
+(() => {
+    const prototype = WebGL2RenderingContext.prototype;
+    const original = prototype.texImage2D;
+    prototype.texImage2D = () => { throw new Error('bitmap test upload failure'); };
+    return () => { prototype.texImage2D = original; };
+})()
+JS
 } else {
     #import "pixmap"
     #import "pixmap_frame"
@@ -118,17 +127,21 @@ Test :: () -> s32 {
     rgba[0] = 0
     if !BitmapImageUpdate(session,image,rgba[:]) || Frame(session,image,false) ||
         Pixel(1,1) != cast(u32)0 || failed { return 13 }
-    // Actual Canvas allocation/upload failures must preserve the old image,
+    // WebGL upload failures must preserve the old image,
     // its provider texture, revision and retained frame.
     #if #defined(PLATFORM_WEB) {
-        scope := WebScope()
-        unused WebCall1(WebGlobal,WebName("eval"),WebText("globalThis.bitmapOriginal=[globalThis.CanvasRenderingContext2D,globalThis.OffscreenCanvasRenderingContext2D].filter(Boolean).map(c=>[c.prototype,c.prototype.createImageData]);for(const [p] of globalThis.bitmapOriginal)p.createImageData=function(){throw Error('bitmap test allocation failure')};"))
-        revision = bitmap_revision; count := PageTextureCount()
-        rgba[0] = 255
-        if BitmapImageUpdate(session,image,rgba[:]) || bitmap_revision != revision ||
-            BitmapImageCreate(session,2,2,rgba[:]).id != cast(u32)0 || PageTextureCount() != count { return 14 }
-        unused WebCall1(WebGlobal,WebName("eval"),WebText("for(const [p,f] of globalThis.bitmapOriginal)p.createImageData=f;delete globalThis.bitmapOriginal;"))
-        WebEnd(scope)
+        {
+            scope := WebScope()
+            restore := WebAsObject(WebCall1(WebGlobal, WebName("eval"), WebText(BitmapRejectUpload)))
+            defer {
+                unused WebCall0(restore, WebName("call"))
+                WebEnd(scope)
+            }
+            revision = bitmap_revision; count := PageTextureCount()
+            rgba[0] = 255
+            if BitmapImageUpdate(session,image,rgba[:]) || bitmap_revision != revision ||
+                BitmapImageCreate(session,2,2,rgba[:]).id != cast(u32)0 || PageTextureCount() != count { return 14 }
+        }
         if !Frame(session,image,false) || Pixel(1,1) != cast(u32)0 || failed { return 15 }
     }
     // Direct SessionClose, slot reuse and descriptor forgery cannot resurrect
@@ -157,7 +170,8 @@ main :: () -> s32 {
         scope := WebScope()
         doc := WebGetObject(WebGlobal,WebName("document"))
         element := WebAsObject(WebCall1(doc,WebName("getElementById"),WebText("result")))
-        WebSet(element,WebName("textContent"),WebText(ifx result == 0 then "PASS" else "FAIL"))
+        message := ifx result == 0 then WebText("PASS") else WebNumber(cast(float64)result)
+        WebSet(element,WebName("textContent"),message)
         WebSet(WebGlobal,WebName("bitmapTestResult"),WebNumber(cast(float64)result))
         WebEnd(scope)
     } else { print("Managed Image lifecycle/render result: %\n",result) }

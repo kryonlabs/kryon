@@ -21,6 +21,21 @@ kryon_test_project(project)
 competitor = project / 'competing'
 competitor.mkdir(exist_ok=True)
 (competitor / 'navigation.zi').write_bytes((repo / 'tests/fixtures/import_collision/navigation.zi').read_bytes())
+(project / 'src/widget_import_order_screen.tsx').write_text('''import { Session } from "kryon/session";
+import * as NativeNavigation from "kryon/navigation";
+import { Text } from "kryon/tsx/text";
+import { Image } from "kryon/tsx/image";
+import { NavigationBar } from "kryon/tsx/navigation";
+
+export function Draw(session: Session, textKey: u64, imageKey: u64): void {
+    <Text session={session} props={{key: textKey, text: "Probe"}}/>;
+    <Image session={session} props={{key: imageKey}}/>;
+}
+export function DrawNavigation(session: Session, props: NativeNavigation.Props,
+    items: NativeNavigation.NavigationBarItem[]): NativeNavigation.NavigationBarResult {
+    return <NavigationBar session={session} props={props} items={items}/>;
+}
+''')
 source = (repo / 'tests/widget_import_order_test.zi').read_text()
 standard = next(line for line in source.splitlines(True) if line.startswith('StdText ::'))
 without_standard = source.replace(standard, '', 1)

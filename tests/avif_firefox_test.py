@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read the prebuilt AVIF browser result using private Firefox Marionette.
+"""Read the prebuilt AVIF browser result using private Firefox Marionette/Xvfb.
 Protocol: https://firefox-source-docs.mozilla.org/remote/marionette/Protocol.html
 No owner browser/profile, display capture, Node or external Python packages.
 
@@ -16,6 +16,7 @@ import http.server
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import tempfile
@@ -42,21 +43,27 @@ def receive(connection):
 
 @contextmanager
 def firefox(directory):
-    """Private headless Firefox serving directory; yields (command, base URL)."""
+    """Firefox on an owned Xvfb display; yields (command, base URL)."""
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=directory))
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     with socket.socket() as reserve:
         reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
-    environment={k:v for k,v in os.environ.items() if k not in ('DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','DBUS_SESSION_BUS_ADDRESS','SESSION_MANAGER')}
-    environment.update(MOZ_HEADLESS='1',LIBGL_ALWAYS_SOFTWARE='1',YUE_DESKTOP_RECOVERY='0')
+    environment={k:v for k,v in os.environ.items() if k not in ('DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','DBUS_SESSION_BUS_ADDRESS','SESSION_MANAGER','MOZ_HEADLESS')}
+    # Headless Firefox refuses WebGL2 on this host. An owned Xvfb display
+    # exercises the real GPU backend through Mesa, with bounded worker pools.
+    environment.update(LIBGL_ALWAYS_SOFTWARE='1',LP_NUM_THREADS='2',RAYON_NUM_THREADS='2',
+                       HARMONY_DESKTOP_RECOVERY='0',YUE_DESKTOP_RECOVERY='0')
     try:
         with tempfile.TemporaryDirectory(prefix='firefox-',dir=WORK) as temporary:
             profile=Path(temporary)
             prefs=[f'user_pref("marionette.port", {port});','user_pref("gfx.webrender.software", true);',
+                   'user_pref("webgl.force-enabled", true);',
                    'user_pref("browser.shell.checkDefaultBrowser", false);']
             (profile/'user.js').write_text('\n'.join(prefs)+'\n')
             with (WORK/'firefox.log').open('wb') as log:
-                process=subprocess.Popen(['firefox','--headless','--marionette','--no-remote','--profile',str(profile),'about:blank'],env=environment,stdout=log,stderr=subprocess.STDOUT)
+                process=subprocess.Popen(['xvfb-run','-a','-s','-screen 0 1280x1024x24 +extension GLX',
+                                          'firefox','--marionette','--no-remote','--profile',str(profile),'about:blank'],
+                                         env=environment,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
                 try:
                     # A fresh profile on a busy CI runner can take over 30 s
                     # before Marionette listens.
@@ -80,9 +87,13 @@ def firefox(directory):
                         yield command,f'http://127.0.0.1:{server.server_port}'
                         command('WebDriver:DeleteSession',{})
                 finally:
-                    process.terminate()
+                    try:os.killpg(process.pid,signal.SIGTERM)
+                    except ProcessLookupError:pass
                     try:process.wait(timeout=10)
-                    except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        try:os.killpg(process.pid,signal.SIGKILL)
+                        except ProcessLookupError:pass
+                        process.wait(timeout=5)
     finally:server.shutdown();server.server_close();thread.join(timeout=5)
 
 # A browser without AVIF: its own decoder rejects AVIF like any undecodable image.

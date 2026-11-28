@@ -26,46 +26,55 @@ def run(arguments, project, expected=0):
 
 def check_ui_map(project):
     catalog = json.loads((ROOT / 'docs/ui-map.json').read_text())
-    assert (catalog['version'], catalog['backend']) == (2, 'native')
+    assert (catalog['version'], catalog['backend'], catalog['authoring']) == (3, 'native', 'tsx')
     selectors = [selector for entry in catalog['elements'] for selector in entry['html']]
     assert len(selectors) == len(set(selectors)), 'duplicate HTML selector in UI map'
     exports = tomllib.loads((ROOT / 'ziran.toml').read_text())['exports']
-    imports = {}
+    imports = []
+    native_imports = {}
 
-    def widget_alias(path):
-        package, module = path.split('/')
-        assert package == 'kryon' and module in exports, path
-        return imports.setdefault(path, f'Widget{len(imports)}')
+    def native_type(path):
+        module, name = path.rsplit('.', 1)
+        assert module.removeprefix('kryon/') in exports, path
+        alias = native_imports.setdefault(module, f'Native{len(native_imports)}')
+        return f'{alias}.{name}'
 
     calls = []
+    parameters = ['session: Session']
     for index, entry in enumerate(catalog['elements'] + catalog['layouts']):
-        alias = widget_alias(entry['import'])
-        props = ', '.join(f'.{name} = {json.dumps(value)}' for name, value in entry.get('props', {}).items())
-        arguments = ['session']
+        path = entry['import']
+        assert path.startswith('kryon/tsx/') and path.removeprefix('kryon/') in exports, path
+        alias = f'Widget{index}'
+        imports.append(f'import {{ {entry["component"]} as {alias} }} from "{path}";')
+        props = ', '.join(
+            f'{name}: ' + (f's32({value})' if type(value) is int else json.dumps(value))
+            for name, value in entry.get('props', {}).items())
+        attributes = ['session={session}', 'props={{' + props + '}}']
         if 'state' in entry:
-            calls.append(f'    state{index}: {alias}.{entry["state"]}')
-            arguments.append(f'*state{index}')
-        arguments.append('.{' + props + '}')
+            item = native_type(entry['native_import'] + '.' + entry['state'])
+            calls.append(f'    let state{index}: {item} = {{}};')
+            attributes.append(f'state={{nativeRef(state{index})}}')
         for name, item in entry.get('lists', ()):
-            if '/' in item:
-                path, type_name = item.split('.')
-                item = f'{widget_alias(path)}.{type_name}'
-            elif item != 'bool':
-                item = f'{alias}.{item}'
-            calls.append(f'    {name}{index}: []{item}')
-            arguments.append(f'{name}{index}')
-        call = f'{alias}.{entry["call"]}({", ".join(arguments)})'
-        fields = [entry[key].removeprefix('result.') for key in ('scope', 'content', 'event') if key in entry]
-        if fields:
-            calls.append(f'    result{index} := {call}')
-            calls.extend(f'    unused result{index}.{field}' for field in fields)
+            item = 'boolean' if item == 'bool' else native_type(
+                item if '/' in item else entry['native_import'] + '.' + item)
+            parameters.append(f'{name}{index}: {item}[]')
+            attributes.append(f'{name}={{{name}{index}}}')
+        if 'children' in entry:
+            assert entry['children'] == 'scoped', entry
+            parameter = 'view: ' + native_type(entry['children_type']) if 'children_type' in entry else ''
+            attributes.append(f'children={{({parameter}): void => {{}}}}')
+        call = f'<{alias} {" ".join(attributes)}/>'
+        if 'result_field' in entry:
+            calls.append(f'    const result{index} = {call};')
+            calls.append(f'    const field{index} = result{index}.{entry["result_field"]};')
         else:
-            calls.append(f'    {call}')
-    source = project / 'src/ui_map_check.zi'
+            calls.append(f'    {call};')
+    source = project / 'src/ui_map_check.tsx'
     source.write_text('\n'.join([
-        *(f'{alias} :: #import "{module}";' for module, alias in imports.items()),
-        '#import "kryon/session"', '#program_export', 'CheckUiMap :: (session: Session) {',
-        *calls, '}', '',
+        *imports,
+        *(f'import * as {alias} from "{module}";' for module, alias in native_imports.items()),
+        'import { Session } from "kryon/session";',
+        'export function CheckUiMap(' + ', '.join(parameters) + '): void {', *calls, '}', '',
     ]))
     run([ZIRAN, 'ir', '--project', '--root', source.parent, '-o', project / 'map-ir', source], project)
     source.unlink()
@@ -81,7 +90,7 @@ def preview_test():
         kryon_test_project(project)
         manifest = project / 'ziran.toml'
         manifest.write_text(manifest.read_text().replace('module_roots = ["src"]',
-                                                         'module_roots = ["src", "previews"]'))
+            'entry = "previews/controls.tsx"\nmodule_roots = ["src", "previews"]'))
         with manifest.open('a') as config:
             config.write('''
 [tool.kryon]
@@ -251,11 +260,12 @@ export function main(): s32 {
             result = run([project / 'build/entry_probe-native'], project, expected=42)
             assert 'selected frame' in result.stdout, result.stdout
             run([ZIRAN, 'tool', 'kryon', 'build', 'portable'], project)
-            # The window player owns the bundle's event loop and exit path,
-            # so the frame announcement is the portable-run observable.
+            # The portable window player reports a nonzero application result
+            # as a failed UI execution, after running the selected TSX frame.
             result = run(['env', 'HARMONY_DESKTOP_RECOVERY=0', 'xvfb-run', '-a', ZIRAN,
-                          'run', project / 'build/entry_probe-portable.zx'], project)
+                          'run', project / 'build/entry_probe-portable.zx'], project, expected=1)
             assert 'selected frame' in result.stdout, result.stdout
+            assert 'app execution or rendering failed' in result.stdout + result.stderr, result
             selected.write_text('export function Frame( {\n')
             result = run([ZIRAN, 'check'], project, expected=2)
             assert entry in result.stderr, result.stderr

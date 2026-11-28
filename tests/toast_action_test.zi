@@ -1,4 +1,5 @@
 #import "kryon/widget_kind"
+Screen :: #import "toast_action_screen";
 Toast :: #import "kryon/toast";
 #import "kryon/geometry"
 #import "kryon/session"
@@ -10,7 +11,7 @@ Toast :: #import "kryon/toast";
 SubmitToast :: (session: Session, props: Toast.Props) -> Toast.ToastResult {
     PaintClear(session)
     TreeStart(session, cast(u64)1, props.viewport)
-    result := Toast.Draw(session, props)
+    result := Screen.Submit(session, props)
     if !TreeFinish(session) { result.visible = false }
     return result
 }
@@ -24,18 +25,22 @@ main :: () -> s32 {
     first := SubmitToast(session, props)
     if !first.visible || first.action_clicked || TreeCount(session) != 3 ||
         first.state.action_label != "Open" { return 1 }
-    action := TreeNodeAt(session, 2)
-    if action.kind != cast(s32)WidgetKind.WidgetKindButton || action.parent != first.node ||
-        !action.interactive || action.semantic_label != "Open" ||
-        action.bounds.x < first.bounds.x || action.bounds.y < first.bounds.y ||
-        action.bounds.x + action.bounds.width > first.bounds.x + first.bounds.width ||
-        action.bounds.y + action.bounds.height > first.bounds.y + first.bounds.height { return 2 }
+    action_bounds: Rectangle
+    {
+        action := TreeNodeAt(session, 2)
+        if action.kind != cast(s32)WidgetKind.WidgetKindButton || action.parent != first.node ||
+            !action.interactive || action.semantic_label != "Open" ||
+            action.bounds.x < first.bounds.x || action.bounds.y < first.bounds.y ||
+            action.bounds.x + action.bounds.width > first.bounds.x + first.bounds.width ||
+            action.bounds.y + action.bounds.height > first.bounds.y + first.bounds.height { return 2 }
+        action_bounds = action.bounds
+    }
     props.message = ""
     props.action_label = ""
     props.state = first.state
     // A quick click can be pressed and released between two submissions.
-    TreePointerUpdate(session, PointerFrame.{action.bounds.x + 1.0,
-        action.bounds.y + 1.0, false, true, true})
+    TreePointerUpdate(session, PointerFrame.{action_bounds.x + 1.0,
+        action_bounds.y + 1.0, false, true, true})
     clicked := SubmitToast(session, props)
     if !clicked.action_clicked || clicked.state.action_label != "Open" { return 3 }
     if SubmitToast(session, props).action_clicked { return 4 }

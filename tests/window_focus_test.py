@@ -10,19 +10,19 @@ from PIL import ImageGrab
 from toolchain import ROOT, ZIRAN_ROOT, ZIRAN, pinned, kryon_only
 
 OUTPUT = ROOT / 'build/test/window-focus'
-APP = '''Box :: #import "kryon/box";
-#import "kryon/drawing_props"
-#import "kryon/geometry"
-#import "kryon/session"
-#import "kryon/Window"
+APP = '''import * as App from "kryon/app";
+import { Box } from "kryon/tsx/box";
+import { ColorFromPacked } from "kryon/drawing_props";
+import { WindowFocused } from "kryon/window";
+import { Session } from "kryon/session";
 
-#program_export
-Frame :: (session: Session, viewport: Rectangle) -> s32 {
-    props: Box.Props; props.key = 1; props.bounds = viewport
-    props.fill = ifx WindowFocused() then Color.{0,200,0,255} else Color.{200,0,0,255}
-    Box.Draw(session, props)
-    return 0
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    const fill = WindowFocused() ? ColorFromPacked(u32(0x00c800ff)) : ColorFromPacked(u32(0xc80000ff));
+    <Box session={session} props={{key: u64(1), bounds: frame.viewport, fill: fill}}/>;
 }
+
+export function main(): s32 { return App.Run({title: "window_focus"}, Frame); }
 '''
 
 
@@ -92,10 +92,13 @@ def drive(mode):
 def main():
     OUTPUT.mkdir(parents=True,exist_ok=True)
     (OUTPUT/'src').mkdir(exist_ok=True)
-    (OUTPUT/'src/app.zi').write_text(APP)
+    # The entry moved from Ziran to TSX: a stale checkout's app.zi would
+    # collide with the TSX module name in the project import map.
+    (OUTPUT/'src/app.zi').unlink(missing_ok=True)
+    (OUTPUT/'src/app.tsx').write_text(APP)
     (OUTPUT/'ziran.toml').write_text(pinned('''[package]
 name = "window_focus"
-entry = "src/app.zi"
+entry = "src/app.tsx"
 module_roots = ["src"]
 bridge_modules = ["app"]
 

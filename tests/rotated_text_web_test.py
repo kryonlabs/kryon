@@ -14,14 +14,50 @@ short_temp=ROOT/'build/scratch/t'
 short_temp.mkdir(parents=True,exist_ok=True)
 env['TMPDIR']=str(short_temp)
 env.setdefault('EM_CACHE',str(ROOT/'build/emscripten-cache'))
+# Native browser instrumentation stays separate from public screen composition.
+PROBE = '''#import "kryon/session"
+#import "std/web"
+#import "kryon/paint_queue"
+frames: s32;
+FrameStarted :: () {
+    frames += 1
+    WebSet(WebGlobal, WebName("__fixtureFrames"), WebNumber(cast(float64)frames))
+}
+PaintReported :: (session: Session) {
+    WebSet(WebGlobal, WebName("__fixturePaint"), WebNumber(cast(float64)PendingPaintCount(session)))
+}
+'''
+
+APP = '''import * as App from "kryon/app";
+import { Session } from "kryon/session";
+import { Wrap } from "kryon/text";
+import { Text } from "kryon/tsx/text";
+import { FrameStarted, PaintReported } from "rotation_probe";
+
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    FrameStarted();
+    <Text session={session} props={{key: u64(10n), bounds: {x: 100, y: 100, width: 180, height: 40},
+        text: "Rotated", size: s32(32), rotation: 27.5, origin: {x: 90, y: 20}, wrap: Wrap.TextWrapNone}}/>;
+    <Text session={session} props={{key: u64(11n), bounds: {x: 100, y: 260, width: 180, height: 40},
+        text: "Horizontal", size: s32(32), wrap: Wrap.TextWrapNone}}/>;
+    PaintReported(session);
+}
+
+export function main(): s32 {
+    return App.Run({title: "rotated_text"}, Frame);
+}
+'''
 projects=[]
 for backend in ('canvas',):
     project=ROOT/'build/scratch/rotated-text'/backend
     (project/'src').mkdir(parents=True,exist_ok=True)
     (project/'assets').mkdir(exist_ok=True)
-    (project/'src/app.zi').write_bytes((ROOT/'tests/fixtures/rotated_text.zi').read_bytes())
+    (project/'src/app.zi').unlink(missing_ok=True)
+    (project/'src/rotation_probe.zi').write_text(PROBE)
+    (project/'src/app.tsx').write_text(APP)
     (project/'ziran.toml').write_text(pinned(
-        '[package]\nname="text_rotation"\nentry="src/app.zi"\nmodule_roots=["src"]\nbridge_modules=["app"]\n'
+        '[package]\nname="text_rotation"\nentry="src/app.tsx"\nmodule_roots=["src"]\nbridge_modules=["app"]\n'
         '[toolchain]\ngit="https://github.com/ziranlang/ziran.git"\nref="master"\n'
         '[dependencies.kryon]\ngit="https://github.com/kryonlabs/kryon.git"\nref="master"\n'
         '[tool.kryon.profiles.web]\nbackend="'+backend+'"\nassets="assets"\n'))

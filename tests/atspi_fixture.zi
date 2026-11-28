@@ -54,12 +54,21 @@ Run :: () -> s32 {
         TreeSetLabel(session, 0, "Test window")
         frame_reordered: bool = reordered
         if !frame_reordered && RunButton(session) != 0 { activated = true }
-        result: TextField.Result = Editor(session, length, cursor, anchor)
-        cursor = result.cursor; anchor = result.anchor
-        if result.edit.changed {
-            if result.edit.start != 0 || result.edit.end != length { return 4 }
-            length = cast(s32)result.edit.replacement.count
-            for i: 0..length - 1 { value[i] = result.edit.replacement[i] }
+        replacement: [64]u8
+        changed: bool = false
+        {
+            result: TextField.Result = Editor(session, length, cursor, anchor)
+            cursor = result.cursor; anchor = result.anchor
+            if result.edit.changed {
+                if result.edit.start != 0 || result.edit.end != length { return 4 }
+                length = cast(s32)result.edit.replacement.count
+                if length > replacement.count { return 4 }
+                for i: 0..length - 1 { replacement[i] = result.edit.replacement[i] }
+                changed = true
+            }
+        }
+        if changed {
+            for i: 0..length - 1 { value[i] = replacement[i] }
             edited = TextView(value[:length]) == "界"
             reordered = TextView(value[:length]) == "reorder"
         }
