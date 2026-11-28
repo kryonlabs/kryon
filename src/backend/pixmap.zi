@@ -357,6 +357,9 @@ PixmapSetImageStorage :: (slot: s32, path: string, width: s32, height: s32,
 
 PixmapPrepareImage :: (slot: s32, source: *Rectangle, width: float32, height: float32) -> bool {
     if slot < 0 { return false }
+    if slot >= PixmapManagedImageStart && Bitmaps.bitmap_images[slot - PixmapManagedImageStart].native_texture != 0 {
+        return pixmap_gpu_active && pixmap_gpu_native_images
+    }
     if slot >= PixmapAssetImageLimit { return true }
     natural_width := pixmap_image_natural_widths[slot]
     natural_height := pixmap_image_natural_heights[slot]
@@ -1512,7 +1515,14 @@ RasterTriangles :: (points: []Vector2, color: Color) {
         c := PixmapDevicePoint(points[at + 2])
         triangle := ImageCanvas.MeshTriangleFor(a, no_source, b,
             no_source, c, no_source)
-        if triangle.valid { PixmapFillTriangle(triangle, color) }
+        if triangle.valid {
+            if pixmap_gpu_active && pixmap_gpu_triangle_coverage {
+                PixmapGpuTriangle(triangle.a, triangle.b, triangle.c, color,
+                    pixmap_clip_left, pixmap_clip_top, pixmap_clip_right, pixmap_clip_bottom)
+            } else {
+                PixmapFillTriangle(triangle, color)
+            }
+        }
         at += 3
     }
 }

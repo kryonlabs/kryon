@@ -3,6 +3,8 @@
 G :: #import "scene_gpu_gl";
 P :: #import "pixmap";
 Bitmaps :: #import "bitmap_store";
+NativeImages :: #import "bitmap_gpu_store";
+Shared :: #import "scene_gpu_shared";
 #import "pixmap_gpu"
 #import "std/vec"
 
@@ -42,9 +44,26 @@ in vec4 ink;
 in vec2 uv;
 uniform sampler2D source;
 uniform int atlas;
+uniform int triangle;
+uniform int native_image;
+uniform vec2 extent;
+uniform vec2 corner_a;
+uniform vec2 corner_b;
+uniform vec2 corner_c;
 out vec4 pixel;
+bool outside(vec2 a, vec2 b, vec2 p) {
+    float edge = (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);
+    bool owns = b.y>a.y || (b.y==a.y && b.x<a.x);
+    return edge<0. || (edge==0. && !owns);
+}
 void main() {
-    vec4 color = texture(source, uv).bgra * ink;
+    if (triangle != 0) {
+        vec2 p = vec2(gl_FragCoord.x, extent.y-gl_FragCoord.y);
+        if (outside(corner_a,corner_b,p) || outside(corner_b,corner_c,p) ||
+            outside(corner_c,corner_a,p)) discard;
+    }
+    vec4 sample_color = texture(source, uv);
+    vec4 color = (native_image != 0 ? sample_color : sample_color.bgra) * ink;
     if (atlas != 0) color.rgb *= color.a;
     pixel = color;
 }
@@ -53,6 +72,11 @@ GLSL
 program: u32;
 extent_location: s32;
 atlas_location: s32;
+triangle_location: s32;
+native_image_location: s32;
+corner_a_location: s32;
+corner_b_location: s32;
+corner_c_location: s32;
 vertices: u32;
 atlas: u32;
 framebuffer: u32;
@@ -110,6 +134,10 @@ PremultiplyPixels :: (source: []u32, count: s64) {
 // size change drops it.
 ImageTexture :: (slot: s32) -> u32 {
     if slot < 0 || slot >= P.PixmapImageLimit { return 0 }
+    if slot >= P.PixmapManagedImageStart {
+        at := slot - P.PixmapManagedImageStart
+        if Bitmaps.bitmap_images[at].native_texture != 0 { return NativeImages.Texture(at) }
+    }
     image_width := P.pixmap_image_widths[slot]; image_height := P.pixmap_image_heights[slot]
     count := cast(s64)image_width * image_height
     if image_width <= 0 || image_height <= 0 || count > P.PixmapSourceCount(slot) { return 0 }
@@ -172,6 +200,16 @@ Open :: (diagnostic: []u8) -> bool {
     atlas_name: [6]u8 = .[97, 116, 108, 97, 115, 0]
     extent_location = G.UniformLocation(program, *extent_name[0])
     atlas_location = G.UniformLocation(program, *atlas_name[0])
+    triangle_name: [9]u8 = .[116,114,105,97,110,103,108,101,0]
+    corner_a_name: [9]u8 = .[99,111,114,110,101,114,95,97,0]
+    corner_b_name: [9]u8 = .[99,111,114,110,101,114,95,98,0]
+    corner_c_name: [9]u8 = .[99,111,114,110,101,114,95,99,0]
+    triangle_location = G.UniformLocation(program, *triangle_name[0])
+    native_name: [13]u8 = .[110,97,116,105,118,101,95,105,109,97,103,101,0]
+    native_image_location = G.UniformLocation(program, *native_name[0])
+    corner_a_location = G.UniformLocation(program, *corner_a_name[0])
+    corner_b_location = G.UniformLocation(program, *corner_b_name[0])
+    corner_c_location = G.UniformLocation(program, *corner_c_name[0])
     G.GenBuffers(1, *vertices)
     G.GenFramebuffers(1, *framebuffer)
     atlas = NewTexture(PixmapGpuAtlasSide, PixmapGpuAtlasSide)
@@ -186,6 +224,8 @@ Open :: (diagnostic: []u8) -> bool {
     PixmapGpuRecordClear(); PixmapGpuAtlasClear()
     pixmap_gpu_max_image = maximum
     pixmap_gpu_flush = Flush; pixmap_gpu_active = true
+    pixmap_gpu_triangle_coverage = true
+    pixmap_gpu_native_images = Shared.Current()
     return true
 }
 
@@ -247,8 +287,20 @@ Draw :: () -> bool {
                 G.TexParameter(Texture2DTarget, 0x2800, filter)
             }
             G.Uniform1i(atlas_location, ifx batch.slot < 0 then 1 else 0)
+            G.Uniform1i(triangle_location, ifx batch.triangle then 1 else 0)
+            native_image := batch.slot >= P.PixmapManagedImageStart &&
+                Bitmaps.bitmap_images[batch.slot - P.PixmapManagedImageStart].native_texture != 0
+            G.Uniform1i(native_image_location, ifx native_image then 1 else 0)
+            if batch.triangle {
+                G.Uniform2f(corner_a_location, batch.a.x, batch.a.y)
+                G.Uniform2f(corner_b_location, batch.b.x, batch.b.y)
+                G.Uniform2f(corner_c_location, batch.c.x, batch.c.y)
+            }
             G.DrawArrays(4, batch.first, batch.count)
+            if native_image && !NativeImages.Sampled(batch.slot - P.PixmapManagedImageStart) { return Fail() }
         }
+        // Publish consumer fences before another shared context updates images.
+        if pixmap_gpu_native_images { G.Flush() }
     }
     PixmapGpuRecordClear()
     if G.GetError() != 0 { return Fail() }
@@ -282,6 +334,8 @@ Read :: (left: s32, top: s32, columns: s32, rows: s32, pixels: []u8) -> bool {
 Close :: (current: bool) {
     if program == 0 { return }
     pixmap_gpu_active = false; pixmap_gpu_flush = no_flush; pixmap_gpu_max_image = 0
+    pixmap_gpu_triangle_coverage = false
+    pixmap_gpu_native_images = false
     PixmapGpuRecordClear()
     if current {
         for slot: 0..images.count - 1 { DropImage(slot) }

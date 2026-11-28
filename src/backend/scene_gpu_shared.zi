@@ -1,0 +1,64 @@
+// Native GLES objects shared by retained scenes and window composition.
+// Each context and managed image holds a lease. The root survives a window
+// replacement and is destroyed after the last resource, never at process exit.
+G :: #import "scene_gpu_gl";
+
+display: *void;
+root: *void;
+leases: s32;
+contexts: [64]*void;
+
+Create :: (owner: *void, config: *void) -> *void {
+    if root != null && display != owner { return null }
+    free: s32 = -1
+    for at: cast(s32)0..63 { if contexts[at] == null { free = at } }
+    if free < 0 { return null }
+    options: [3]s32 = .[0x3098, 3, 0x3038]
+    if root == null {
+        root = G.ECreateContext(owner, config, null, *options[0])
+        if root == null { return null }
+        display = owner
+    }
+    context := G.ECreateContext(owner, config, root, *options[0])
+    if context == null {
+        if leases == 0 { unused G.EDestroyContext(display, root); root = null; display = null }
+        return null
+    }
+    contexts[free] = context; leases += 1
+    return context
+}
+
+Current :: () -> bool {
+    if root == null || G.EGetCurrentDisplay() != display { return false }
+    current := G.EGetCurrentContext()
+    if current == root { return true }
+    for context: contexts { if context != null && context == current { return true } }
+    return false
+}
+
+Retain :: () -> bool {
+    if !Current() { return false }
+    leases += 1
+    return true
+}
+
+Release :: () {
+    if leases <= 0 { return }
+    leases -= 1
+    if leases == 0 {
+        unused G.EDestroyContext(display, root)
+        root = null; display = null
+    }
+}
+
+Destroy :: (context: *void) {
+    if context == null { return }
+    for at: cast(s32)0..63 {
+        if contexts[at] == context {
+            contexts[at] = null
+            unused G.EDestroyContext(display, context)
+            Release()
+            return
+        }
+    }
+}

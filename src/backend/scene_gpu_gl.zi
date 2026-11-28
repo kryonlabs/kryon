@@ -84,6 +84,7 @@ RawMapBufferRange :: (target: u32,offset: isize,bytes: isize,access: u32)->*void
 RawUnmapBuffer :: (target: u32)->u8 #foreign gl "glUnmapBuffer";
 RawFenceSync :: (condition: u32,flags: u32)->*void #foreign gl "glFenceSync";
 RawClientWaitSync :: (sync: *void,flags: u32,timeout: u64)->u32 #foreign gl "glClientWaitSync";
+RawWaitSync :: (sync: *void,flags: u32,timeout: u64) #foreign gl "glWaitSync";
 RawDeleteSync :: (sync: *void) #foreign gl "glDeleteSync";
 RawFlush :: () #foreign gl "glFlush";
 RawGenQueries :: (count: s32, ids: *u32) #foreign gl "glGenQueries";
@@ -243,6 +244,7 @@ MapBufferRange :: (target: u32,offset: s64,bytes: s64,access: u32)->*void {retur
 UnmapBuffer :: (target: u32)->u8 {return RawUnmapBuffer(target)}
 FenceSync :: (condition: u32,flags: u32)->*void {return RawFenceSync(condition,flags)}
 ClientWaitSync :: (sync: *void,flags: u32,timeout: u64)->u32 {return RawClientWaitSync(sync,flags,timeout)}
+WaitSync :: (sync: *void) {RawWaitSync(sync,0,cast(u64)18446744073709551615)}
 DeleteSync :: (sync: *void) {RawDeleteSync(sync)}
 Flush :: () {RawFlush()}
 GenQueries :: (count: s32, ids: *u32) {RawGenQueries(count, ids)}

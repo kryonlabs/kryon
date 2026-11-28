@@ -1,0 +1,74 @@
+// Private native backing for ordinary, session-owned Image handles.
+// No GL name crosses the application API. Contexts and images share a leased
+// EGL group; producer/consumer fences order GPU access without CPU waits.
+G :: #import "scene_gpu_gl";
+Shared :: #import "scene_gpu_shared";
+Store :: #import "bitmap_store";
+#import "session"
+#import "drawing_props"
+
+Free :: (texture: u32, written: *void, sampled: *void) {
+    saved := G.SaveContext()
+    if G.MakeSceneCurrent(Shared.display, Shared.root) {
+        if written != null { G.DeleteSync(written) }
+        if sampled != null { G.DeleteSync(sampled) }
+        G.DeleteTextures(1, *texture)
+    }
+    G.RestoreContext(saved, Shared.display)
+    Shared.Release()
+}
+
+Begin :: (session: Session, image: Texture2D, width: s32, height: s32) -> s32 {
+    if !SessionValid(session) || !Shared.Current() { return -1 }
+    at := Store.BitmapOwnedSlot(session.slot, session.epoch, image)
+    if image.id != 0 {
+        if at < 0 || image.width != width || image.height != height ||
+            Store.bitmap_images[at].native_texture == 0 { return -1 }
+    } else {
+        count := Store.BitmapPixelCount(width, height)
+        if count == 0 { return -1 }
+        at = Store.BitmapAllocateOwned(session.slot, session.epoch, width, height, count * 4)
+        if at < 0 { return -1 }
+        texture := G.Texture(width, height, 0x8058, 0x1908, 0x1401, null)
+        if texture == 0 || !Shared.Retain() {
+            if texture != 0 { G.DeleteTextures(1, *texture) }
+            Store.BitmapDrop(at)
+            return -1
+        }
+        Store.bitmap_images[at].native_texture = texture
+        Store.bitmap_images[at].native_free = Free
+    }
+    item := *Store.bitmap_images[at]
+    if item.native_written != null { G.WaitSync(item.native_written); G.DeleteSync(item.native_written); item.native_written = null }
+    if item.native_sampled != null { G.WaitSync(item.native_sampled); G.DeleteSync(item.native_sampled); item.native_sampled = null }
+    return at
+}
+
+Publish :: (at: s32) -> bool {
+    fence := G.FenceSync(0x9117, 0)
+    if fence == null { return false }
+    Store.bitmap_images[at].native_written = fence
+    G.Flush()
+    if G.GetError() != 0 { return false }
+    Store.BitmapPublish(at)
+    return true
+}
+
+Texture :: (at: s32) -> u32 {
+    if !Shared.Current() { return 0 }
+    item := *Store.bitmap_images[at]
+    if item.native_written != null {
+        G.WaitSync(item.native_written); G.DeleteSync(item.native_written)
+        item.native_written = null
+    }
+    return item.native_texture
+}
+
+Sampled :: (at: s32) -> bool {
+    item := *Store.bitmap_images[at]
+    fence := G.FenceSync(0x9117, 0)
+    if fence == null { return false }
+    if item.native_sampled != null { G.DeleteSync(item.native_sampled) }
+    item.native_sampled = fence
+    return true
+}

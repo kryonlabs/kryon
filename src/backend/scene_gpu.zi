@@ -11,6 +11,13 @@
 #import "drawing_props"
 #if OS != .WEB || #defined(KRYON_WEBGL2) {
     G :: #import "scene_gpu_gl";
+    #if OS != .WEB {
+        Shared :: #import "scene_gpu_shared";
+        NativeImages :: #import "bitmap_gpu_store";
+        Bitmaps :: #import "bitmap_store";
+        #import "session"
+        PaintGpu :: #import "pixmap_gpu";
+    }
     #if OS == .ANDROID {
         Android :: #import "android_jni";
     }
@@ -134,6 +141,7 @@ SCALE_STEPS :: 6
 SceneGpuContext :: struct {
  capabilities: SceneGpuCapabilities
  display: *void; context: *void; attempted: bool
+ image_program: u32; image_framebuffer: u32
  // A window host may lend the renderer its context and window surface;
  // the renderer then presents into the window's default framebuffer.
  window_surface: *void; adopted: bool
@@ -310,8 +318,7 @@ SceneGpuProbe :: (gpu: *SceneGpuContext)->SceneGpuCapabilities {
    attrs: [9]s32=.[0x3033,1,0x3040,0x40,0x3024,8,0x3025,8,0x3038]
    config: *void;count: s32
    if G.EChooseConfig(gpu.display,*attrs[0],*config,1,*count)==0||count==0 { return gpu.capabilities }
-   context_attrs: [3]s32=.[0x3098,3,0x3038]
-   gpu.context=G.ECreateContext(gpu.display,config,null,*context_attrs[0])
+   gpu.context=Shared.Create(gpu.display,config)
   }
  }
  if gpu.context==null||!BindContext(gpu) { return gpu.capabilities }
@@ -433,6 +440,67 @@ SceneGpuRender :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,image
  return frame
 }
 
+#if OS != .WEB {
+// Channel transforms use integer percentages of straight RGBA bytes before
+// premultiplication, so a translucent preview retains the CPU image's colors.
+SceneGpuImageTone :: struct {
+ scale_percent: Color
+ offset: Color
+}
+SceneGpuImageFrame :: struct { frame: SceneGpuFrame; image: Texture2D }
+
+SceneGpuImageAvailable :: () -> bool {
+ return PaintGpu.pixmap_gpu_active && PaintGpu.pixmap_gpu_native_images && Shared.Current()
+}
+
+// Publishes a bounded session-owned Image without CPU pixel allocation,
+// readback, conversion, memcpy or texture upload. Reuses the image's storage.
+SceneGpuRenderImage :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,
+ session: Session,image: Texture2D,width: s32,height: s32,
+ tone: SceneGpuImageTone = .{scale_percent=.{100,100,100,100}}) -> SceneGpuImageFrame {
+ if !SceneGpuImageAvailable() || !SessionValid(session) ||
+  Bitmaps.BitmapPixelCount(width,height)==0 || scene.failed || scene.open.count!=0 {
+  return .{frame=.{diagnostic="managed native GPU image unavailable"}}
+ }
+ if !SceneGpuProbe(gpu).available {return .{frame=.{diagnostic=gpu.capabilities.diagnostic}}}
+ saved:=G.SaveContext();defer G.RestoreContext(saved,gpu.display)
+ if !BindContext(gpu) || !Shared.Current() || !Resize(gpu,width,height,4) {
+  return .{frame=.{diagnostic="managed GPU image context/target unavailable"}}
+ }
+ if gpu.image_program==0 {
+  gpu.image_program=LoadSceneProgram(gpu,GpuProbeVertex,GpuManagedImageFragment)
+  if gpu.image_program==0 {return .{frame=.{diagnostic="managed GPU image program rejected"}}}
+ }
+ frame:=RenderTarget(gpu,scene,camera)
+ if !frame.ok {return .{frame=frame}}
+ at:=NativeImages.Begin(session,image,width,height)
+ if at<0 {return .{frame=.{diagnostic="managed GPU image ownership/allocation failed"}}}
+ if gpu.image_framebuffer==0 {G.GenFramebuffers(1,*gpu.image_framebuffer)}
+ G.BindFramebuffer(0x8d40,gpu.image_framebuffer)
+ G.FramebufferTexture(0x8d40,0x8ce0,0x0de1,Bitmaps.bitmap_images[at].native_texture,0)
+ ok:=G.CheckFramebuffer(0x8d40)==0x8cd5
+ if ok {
+  G.Viewport(0,0,width,height)
+  G.Disable(0x0b71);G.Disable(0x0be2);G.Disable(0x0b44);G.Disable(0x0bd0);G.Disable(0x0c11)
+  G.UseProgram(gpu.image_program)
+  G.ActiveTexture(0x84c0);G.BindTexture(0x0de1,gpu.resolved)
+  G.Uniform1i(G.Location(gpu.image_program,"source"),0)
+  scale:=tone.scale_percent;offset:=tone.offset
+  G.Uniform4f(G.Location(gpu.image_program,"scale_percent"),cast(float32)scale.r,cast(float32)scale.g,cast(float32)scale.b,cast(float32)scale.a)
+  G.Uniform4f(G.Location(gpu.image_program,"offset"),cast(float32)offset.r,cast(float32)offset.g,cast(float32)offset.b,cast(float32)offset.a)
+  G.DrawArrays(4,0,3)
+  ok=G.GetError()==0 && NativeImages.Publish(at)
+ }
+ G.FramebufferTexture(0x8d40,0x8ce0,0x0de1,0,0)
+ if !ok {
+  if image.id==0 {Bitmaps.BitmapDrop(at)}
+  return .{frame=.{diagnostic="managed GPU image render failed"}}
+ }
+ gpu.resources.frames+=1
+ return .{frame=frame,image=Bitmaps.bitmap_images[at].image}
+}
+}
+
 // Draw and resolve only; both public paths use precisely the same quality math.
 }
 #scope_file
@@ -515,6 +583,25 @@ void main(){
  uvec4 bytes=uvec4(floor(texelFetch(source,pixel,0)*255.0+0.5));
  if(bytes.a==0u)bytes.rgb=uvec3(0u);
  else if(bytes.a!=255u)bytes.rgb=min(uvec3(255u),(bytes.rgb*255u+bytes.a/2u)/bytes.a);
+ outputColor=vec4(bytes)/255.0;
+}
+GLSL
+GpuManagedImageFragment :: #string GLSL
+#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D source;
+uniform vec4 scale_percent;
+uniform vec4 offset;
+out vec4 outputColor;
+void main(){
+ ivec2 size=textureSize(source,0);
+ ivec2 pixel=ivec2(int(gl_FragCoord.x),size.y-1-int(gl_FragCoord.y));
+ uvec4 bytes=uvec4(floor(texelFetch(source,pixel,0)*255.0+0.5));
+ if(bytes.a==0u)bytes.rgb=uvec3(0u);
+ else if(bytes.a!=255u)bytes.rgb=min(uvec3(255u),(bytes.rgb*255u+bytes.a/2u)/bytes.a);
+ bytes=min(uvec4(255u),bytes*uvec4(scale_percent)/100u+uvec4(offset));
+ bytes.rgb=(bytes.rgb*bytes.a+127u)/255u;
  outputColor=vec4(bytes)/255.0;
 }
 GLSL
@@ -906,6 +993,8 @@ SceneGpuRelease :: (gpu: *SceneGpuContext) {
   for at:0..gpu.skins.count-1 {if gpu.skins[at].texture!=0 {G.DeleteTextures(1,*gpu.skins[at].texture)}}
   if gpu.shadow_program!=0 {G.DeleteProgram(gpu.shadow_program)}
   if gpu.straight_program!=0 {G.DeleteProgram(gpu.straight_program)}
+  if gpu.image_program!=0 {G.DeleteProgram(gpu.image_program)}
+  if gpu.image_framebuffer!=0 {G.DeleteFramebuffers(1,*gpu.image_framebuffer)}
   #if OS == .ANDROID {
    if gpu.scene_vertex_shader!=0 {G.DeleteShader(gpu.scene_vertex_shader)}
   }
@@ -921,7 +1010,7 @@ SceneGpuRelease :: (gpu: *SceneGpuContext) {
   Surface.DestroyContext(gpu.context,gpu.canvas);gpu.canvas=0
  } else {
   // An adopted context belongs to the window host, which destroys it.
-  if gpu.context!=null&&!gpu.adopted {unused G.EDestroyContext(gpu.display,gpu.context)}
+  if gpu.context!=null&&!gpu.adopted {Shared.Destroy(gpu.context)}
  }
  // EGLDisplay is process-shared, including with foreign hosts. eglTerminate
  // invalidates their contexts too; release only the context/objects we own.
@@ -946,6 +1035,7 @@ SceneGpuRelease :: (gpu: *SceneGpuContext) {
  gpu.context=null;gpu.display=null;gpu.attempted=false
  gpu.adopted=false;gpu.window_surface=null
  gpu.buffer=0;gpu.shadow_program=0;gpu.straight_program=0;gpu.dfg=0;gpu.shadow_geometry=0
+ gpu.image_program=0;gpu.image_framebuffer=0
  gpu.skin_uniform_vectors=0;gpu.vertex_source="";gpu.skin_uniform_program=0;gpu.skin_uniform_index=-1;gpu.skin_uniform_version=0
  gpu.width=0;gpu.height=0
  gpu.framebuffer=0;gpu.resolve=0;gpu.color=0;gpu.depth=0;gpu.resolved=0
@@ -965,6 +1055,7 @@ SceneGpuMemoryUsage :: (gpu: *SceneGpuContext)->SceneGpuResources {
  if gpu.framebuffer!=0 {r.framebuffers+=1;r.renderbuffers+=2;r.gpu_bytes+=cast(s64)gpu.width*gpu.height*32}
  if gpu.resolve!=0 {r.framebuffers+=1;r.textures+=1;r.gpu_bytes+=cast(s64)gpu.width*gpu.height*4}
  if gpu.straight_framebuffer!=0 {r.framebuffers+=1;r.textures+=1;r.gpu_bytes+=cast(s64)gpu.width*gpu.height*4}
+ if gpu.image_framebuffer!=0 {r.framebuffers+=1}
  if gpu.dfg!=0 {r.textures+=1;r.gpu_bytes+=2048}
  if gpu.buffer!=0 {r.buffers+=1;r.gpu_bytes+=gpu.vertices.count*cast(s64)size_of(GpuVertex)}
  r.cpu_bytes+=4*(gpu.indexed.indices.capacity+gpu.indexed.scratch.capacity)+gpu.node_skin.capacity*4+gpu.skins.capacity*cast(s64)size_of(GpuSkin)
@@ -981,6 +1072,7 @@ SceneGpuMemoryUsage :: (gpu: *SceneGpuContext)->SceneGpuResources {
  }
  if gpu.shadow_program!=0 {r.programs+=1}
  if gpu.straight_program!=0 {r.programs+=1}
+ if gpu.image_program!=0 {r.programs+=1}
  for at: 0..gpu.programs.count-1 {if gpu.programs[at].id!=0 {r.programs+=1}}
  for at: 0..gpu.textures.count-1 {
   t:=*gpu.textures[at];r.cpu_bytes+=t.bytes.capacity

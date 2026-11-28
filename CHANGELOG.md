@@ -59,6 +59,8 @@ The earlier layout changes also apply:
 
 - Reduce native animation uploads by grouping triangle row spans and uploading
   managed images directly from their retained premultiplied pixels.
+- Retain native scene playback in session-owned GPU images across window
+  replacement, and evaluate triangle coverage on GLES without CPU scan rows.
 
 - Select the verified native TSX compiler for project defaults and all starters.
   Migrate watch and widget-interaction application fixtures to actual TSX and

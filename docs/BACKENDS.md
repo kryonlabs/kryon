@@ -816,6 +816,19 @@ keep all borrowed material inputs unchanged through the render call.
 
 ## Optional native GPU scene rendering
 
+Native EGL composition can retain a scene as a standard managed `Image` with
+`SceneGpuRenderImage`. Its session owns the bounded image storage. Repeated
+frames reuse that storage; GPU fences order scene writes and compositor reads
+without CPU pixel readback or re-upload. `SceneGpuImageAvailable` reports whether
+the current host supports this path. A native shared context preserves scenes
+and images when the window context is replaced, and releases the share group
+after its last context and image are released.
+
+`SceneGpuRender` remains the explicit CPU-image output for snapshots and hosts
+that need pixels. It does not prove that playback stayed in GPU memory. The
+native composition behavior test compares both outputs, including partial
+alpha, channel transforms, image ownership and window-context replacement.
+
 `kryon/scene_gpu` is an explicit native EGL/GLES3 host for the same Scene and
 material APIs. It renders offscreen with four MSAA samples, depth-map shadows,
 retained geometry/programs/textures and an Image readback bridge. It creates no

@@ -2,6 +2,7 @@
 // on the activity's native thread, including release before TERM_WINDOW returns.
 #if OS == .ANDROID {
 G :: #import "scene_gpu_gl";
+Shared :: #import "scene_gpu_shared";
 Paint :: #import "pixmap_gles";
 Native :: #import "android_native";
 Surface :: #import "android_surface";
@@ -61,7 +62,7 @@ Drop :: () {
     // process-shared display also serves offscreen SceneGpu contexts.
     G.RestoreContext(saved, display)
     if surface != null { unused DestroySurface(display, surface) }
-    if context != null { unused G.EDestroyContext(display, context) }
+    Shared.Destroy(context)
     display = null; context = null; surface = null
     android_composition_width = 0; android_composition_height = 0
     frame_open = false; android_composition_presented = false; android_composition_active = false
@@ -77,8 +78,7 @@ Open :: (window: *void) -> bool {
     format: s32
     if ConfigAttribute(display, config, 0x302e, *format) == 0 ||
         !Native.AndroidNativeSetWindowFormat(window, format) { return false }
-    options: [3]s32 = .[0x3098, 3, 0x3038]
-    context = G.ECreateContext(display, config, null, *options[0])
+    context = Shared.Create(display, config)
     if context == null { return false }
     surface = CreateWindowSurface(display, config, window, null)
     if surface == null || G.EMakeCurrent(display, surface, surface, context) == 0 { return false }

@@ -4,12 +4,14 @@
 // atlas, draws the batches in order into a retained target and presents it.
 // Paint, damage and widgets are the same on both paths.
 #import "drawing_props"
+#import "geometry"
 #import "vec"
+#import "std/math"
 
 using Types :: #import "pixmap_gpu_types";
 
 // slot is the image, or -1 for the atlas holding solid paint, glyphs and corners.
-PixmapGpuBatch :: struct { slot: s32; smooth: bool; first: s32; count: s32 }
+PixmapGpuBatch :: struct { slot: s32; smooth: bool; first: s32; count: s32; triangle: bool; a: Vector2; b: Vector2; c: Vector2 }
 PixmapGpuUpload :: struct { x: s32; y: s32; width: s32; height: s32; start: s32 }
 PixmapGpuEntry :: struct { key: s64; x: s32; y: s32 }
 PixmapGpuFlushCall :: #type () -> ();
@@ -21,6 +23,9 @@ PixmapGpuEntryLimit :: 16384;
 PixmapGpuWhiteSide :: 4;
 
 pixmap_gpu_active: bool;
+// Only sinks implementing exact fragment coverage enable this capability.
+pixmap_gpu_triangle_coverage: bool;
+pixmap_gpu_native_images: bool;
 pixmap_gpu_max_image: s32;
 pixmap_gpu_flush: PixmapGpuFlushCall;
 pixmap_gpu_vertices: Vec(PixmapGpuVertex);
@@ -130,13 +135,14 @@ PixmapGpuPartKey :: (key: s64, part: s32) -> s64 {
     return -(cast(s64)(mixed & cast(u64)1152921504606846975)) - (cast(s64)1 << cast(s64)61)
 }
 
-PixmapGpuBatchFor :: (slot: s32, smooth: bool) {
+PixmapGpuBatchFor :: (slot: s32, smooth: bool, vertices: s32 = 6) {
     count := pixmap_gpu_batches.count
-    if count > 0 && pixmap_gpu_batches[count - 1].slot == slot && pixmap_gpu_batches[count - 1].smooth == smooth {
-        pixmap_gpu_batches[count - 1].count += 6
+    if count > 0 && pixmap_gpu_batches[count - 1].slot == slot && pixmap_gpu_batches[count - 1].smooth == smooth &&
+        !pixmap_gpu_batches[count - 1].triangle {
+        pixmap_gpu_batches[count - 1].count += vertices
         return
     }
-    batch: PixmapGpuBatch = .{slot, smooth, cast(s32)pixmap_gpu_vertices.count, 6}
+    batch: PixmapGpuBatch = .{slot, smooth, cast(s32)pixmap_gpu_vertices.count, vertices}
     unused VecPush(pixmap_gpu_batches, batch)
 }
 
@@ -216,6 +222,40 @@ PixmapGpuRowSpans :: (first: s32, end: s32, last_first: s32, last_end: s32,
     unused VecPush(pixmap_gpu_vertices, a)
     unused VecPush(pixmap_gpu_vertices, c)
     unused VecPush(pixmap_gpu_vertices, d)
+    pixmap_gpu_run_open = false
+}
+
+// Submit one clipped bounding quad. The fragment shader evaluates the same
+// oriented edges as the software fill, including exact shared-edge ownership.
+// Work and upload size are constant, independent of triangle height.
+PixmapGpuTriangle :: (a: Vector2, b: Vector2, c: Vector2, color: Color,
+    clip_left: s32, clip_top: s32, clip_right: s32, clip_bottom: s32) {
+    left := a.x; right := a.x; top := a.y; bottom := a.y
+    corners: [2]Vector2 = .[b, c]
+    for point: corners {
+        if point.x < left { left = point.x }; if point.x > right { right = point.x }
+        if point.y < top { top = point.y }; if point.y > bottom { bottom = point.y }
+    }
+    // Whole-pixel bounds keep hardware edge rules away from sample centers.
+    left = cast(float32)FloorInteger(left); top = cast(float32)FloorInteger(top)
+    right = cast(float32)CeilInteger(right); bottom = cast(float32)CeilInteger(bottom)
+    if left < cast(float32)clip_left { left = cast(float32)clip_left }
+    if top < cast(float32)clip_top { top = cast(float32)clip_top }
+    if right > cast(float32)clip_right { right = cast(float32)clip_right }
+    if bottom > cast(float32)clip_bottom { bottom = cast(float32)clip_bottom }
+    if right <= left || bottom <= top { return }
+    // Keep this command separate from adjacent atlas quads.
+    command := PixmapGpuBatch.{-1, false, cast(s32)pixmap_gpu_vertices.count, 6, true, a, b, c}
+    unused VecPush(pixmap_gpu_batches, command)
+    white := cast(float32)PixmapGpuWhiteSide / 2.0 / cast(float32)PixmapGpuAtlasSide
+    // Push vertices without merging this command into another batch.
+    corners4: [4]Vector2 = .[.{left, top}, .{right, top}, .{right, bottom}, .{left, bottom}]
+    order: [6]s32 = .[0, 1, 2, 0, 2, 3]
+    for index: order {
+        point := corners4[index]
+        vertex := PixmapGpuVertex.{point.x, point.y, color.r, color.g, color.b, color.a, white, white}
+        unused VecPush(pixmap_gpu_vertices, vertex)
+    }
     pixmap_gpu_run_open = false
 }
 

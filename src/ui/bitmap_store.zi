@@ -21,6 +21,7 @@ BitmapReplace :: #type (id: u32, width: s32, height: s32, rgba: []u8) -> bool;
 BitmapFree :: #type (id: u32) -> ();
 BitmapChanged :: #type () -> ();
 BitmapReleaseNotice :: #type (id: u32) -> ();
+BitmapNativeFree :: #type (texture: u32, written: *void, sampled: *void) -> ();
 bitmap_release_notice: BitmapReleaseNotice;
 bitmap_no_release_notice: BitmapReleaseNotice;
 
@@ -32,6 +33,12 @@ BitmapStorage :: struct {
     premultiplied: Vec(u32)
     provider_id: u32
     revision: u64
+    bytes: s64
+    // Backend-owned storage; applications receive only the managed image ID.
+    native_texture: u32
+    native_written: *void
+    native_sampled: *void
+    native_free: BitmapNativeFree
 }
 bitmap_images: [BITMAP_IMAGE_LIMIT]BitmapStorage;
 bitmap_next_id: u32 = 1;
@@ -90,7 +97,12 @@ BitmapDrop :: (at: s32) {
     if item.image.id == cast(u32)0 { return }
     if bitmap_release_notice != null { bitmap_release_notice(item.image.id) }
     if item.provider_id != cast(u32)0 && bitmap_free != null { bitmap_free(item.provider_id) }
-    bitmap_bytes -= item.pixels.count * 8
+    if item.native_texture != 0 && item.native_free != null {
+        item.native_free(item.native_texture, item.native_written, item.native_sampled)
+    }
+    item.native_texture = 0; item.native_written = null; item.native_sampled = null
+    bitmap_bytes -= item.bytes
+    item.bytes = 0
     VecFree(item.pixels); VecFree(item.premultiplied)
     item.image = .{}; item.owner_slot = 0; item.owner_epoch = 0
     item.provider_id = 0
@@ -144,43 +156,51 @@ BitmapCopyPixels :: (at: s32, rgba: []u8) {
             (((packed & cast(u32)255) * alpha + 127) / 255)
     }
 }
-BitmapCreateOwned :: (slot: s32, epoch: u64, width: s32, height: s32, rgba: []u8) -> Texture2D {
-    count := BitmapPixelCount(width, height)
-    if slot <= 0 || count == 0 || rgba.count != count * 4 ||
-        bitmap_next_id >= cast(u32)BITMAP_IMAGE_TAG { return .{} }
-    // Renderers with CPU-backed image storage upload lazily from these
-    // owned pixels. A Canvas provider installs synchronous upload callbacks;
-    // the compilation target alone does not select that presentation model.
-    required := count * 8
+// Reserves the same per-session limits for CPU and GPU images. A backend
+// publishes only after its storage allocation succeeds.
+BitmapAllocateOwned :: (slot: s32, epoch: u64, width: s32, height: s32, required: s64) -> s32 {
+    if slot <= 0 || BitmapPixelCount(width, height) == 0 || required <= 0 ||
+        bitmap_next_id >= cast(u32)BITMAP_IMAGE_TAG { return -1 }
     owner_bytes: s64
     free_slot: s32 = -1
     for at: cast(s32)0..BITMAP_IMAGE_LIMIT - 1 {
         if bitmap_images[at].image.id == cast(u32)0 { free_slot = at }
         if bitmap_images[at].owner_slot == slot && bitmap_images[at].owner_epoch == epoch {
-            owner_bytes += bitmap_images[at].pixels.count * 8
+            owner_bytes += bitmap_images[at].bytes
         }
     }
     if free_slot < 0 || required > BITMAP_IMAGE_BYTE_BUDGET - bitmap_bytes ||
-        required > BITMAP_IMAGE_SESSION_BUDGET - owner_bytes { return .{} }
+        required > BITMAP_IMAGE_SESSION_BUDGET - owner_bytes { return -1 }
     item := *bitmap_images[free_slot]
-    if !VecResizeBounded(item.pixels, count, count) { return .{} }
+    item.image = Texture2D.{bitmap_next_id | cast(u32)BITMAP_IMAGE_TAG, width, height, 1, 7}
+    bitmap_next_id += cast(u32)1
+    item.owner_slot = slot; item.owner_epoch = epoch; item.bytes = required
+    bitmap_bytes += required
+    bitmap_revision_query = BitmapStoredRevision
+    bitmap_owner_disposal = BitmapDisposeStoredOwner
+    return free_slot
+}
+BitmapCreateOwned :: (slot: s32, epoch: u64, width: s32, height: s32, rgba: []u8) -> Texture2D {
+    count := BitmapPixelCount(width, height)
+    if slot <= 0 || count == 0 || rgba.count != count * 4 ||
+        bitmap_next_id >= cast(u32)BITMAP_IMAGE_TAG { return .{} }
+    required := count * 8
+    free_slot := BitmapAllocateOwned(slot, epoch, width, height, required)
+    if free_slot < 0 { return .{} }
+    item := *bitmap_images[free_slot]
+    if !VecResizeBounded(item.pixels, count, count) { BitmapDrop(free_slot); return .{} }
     if !VecResizeBounded(item.premultiplied, count, count) {
-        VecFree(item.pixels); return .{}
+        BitmapDrop(free_slot); return .{}
     }
     provider_id: u32
     if bitmap_upload != null {
         provider_id = bitmap_upload(width, height, rgba)
         if provider_id == cast(u32)0 {
-            VecFree(item.pixels); VecFree(item.premultiplied); return .{}
+            BitmapDrop(free_slot); return .{}
         }
     }
-    item.image = Texture2D.{bitmap_next_id | cast(u32)BITMAP_IMAGE_TAG, width, height, 1, 7}
-    bitmap_next_id += cast(u32)1
-    item.owner_slot = slot; item.owner_epoch = epoch; item.provider_id = provider_id
+    item.provider_id = provider_id
     BitmapCopyPixels(free_slot, rgba)
-    bitmap_bytes += required
-    bitmap_revision_query = BitmapStoredRevision
-    bitmap_owner_disposal = BitmapDisposeStoredOwner
     BitmapPublish(free_slot)
     return item.image
 }
@@ -188,7 +208,7 @@ BitmapUpdateOwned :: (slot: s32, epoch: u64, image: Texture2D, rgba: []u8) -> bo
     at := BitmapOwnedSlot(slot, epoch, image)
     if at < 0 { return false }
     item := *bitmap_images[at]
-    if rgba.count != item.pixels.count * 4 { return false }
+    if item.native_texture != 0 || rgba.count != item.pixels.count * 4 { return false }
     changed := false
     pixels := item.pixels[:]
     count := cast(s32)pixels.count

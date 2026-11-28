@@ -3,6 +3,13 @@ Paint :: #import, file "../src/backend/pixmap_gles.zi";
 Pixmap :: #import "kryon/pixmap";
 Gpu :: #import, file "../src/backend/pixmap_gpu.zi";
 Bitmaps :: #import "bitmap_store";
+Shared :: #import, file "../src/backend/scene_gpu_shared.zi";
+SceneGpu :: #import "kryon/scene_gpu";
+#import "kryon/scene"
+#import "kryon/scene_render"
+#import "kryon/session"
+#import "std/image"
+#import "std/vec"
 #import "kryon/drawing_props"
 #import "kryon/geometry"
 
@@ -58,9 +65,8 @@ TriangleCases :: () -> bool {
         if !Paint.Resize(32, 32) || !Pixmap.PixmapBeginInto(cast(u32)0x204080, 32, 32, empty, true) { return false }
         if example >= 4 { Pixmap.PixmapClipTo(.{7.0, 9.0, 16.0, 12.0}) }
         Pixmap.RasterTriangles(points[:count], .{224, 80, 32, 128})
-        // Each diagonal half-square now needs six vertices for its complete
-        // height, plus the six background vertices, in either winding.
-        maximum := ifx example >= 4 then cast(s64)78 else cast(s64)18
+        // Exact coverage uses one bounding quad regardless of triangle height.
+        maximum := ifx example >= 4 then cast(s64)12 else cast(s64)18
         if Gpu.pixmap_gpu_vertices.count > maximum {
             print("triangle case % uploaded % vertices, maximum %\n", example, Gpu.pixmap_gpu_vertices.count, maximum)
             return false
@@ -125,6 +131,83 @@ ManagedImageCases :: () -> bool {
     return true
 }
 
+NativeImageCases :: (display: *void, config: *void, surface: *void, context: **void) -> bool {
+    session := SessionOpen(); foreign_session := SessionOpen()
+    defer SessionClose(session)
+    defer SessionClose(foreign_session)
+    scene: Scene; SceneInit(*scene); defer SceneFree(*scene)
+    node := RoundedBox(*scene, 0.7, 0.8, 0.2, 0.1, UnlitMaterial(.{220, 60, 20, 255}))
+    SetPosition(*scene, node, -0.45, 0.35, 0)
+    camera := OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
+    camera.position = .{0, 0, 3}
+    gpu: SceneGpu.SceneGpuContext; reference_gpu: SceneGpu.SceneGpuContext
+    defer SceneGpu.SceneGpuRelease(*reference_gpu)
+    defer SceneGpu.SceneGpuRelease(*gpu)
+    reference := NewImage(16, 16); defer VecFree(reference.pixels)
+    native: Texture2D; storage: u32
+    empty: []u32
+    expected: [1024]u8; actual: [1024]u8
+    bytes_before := Bitmaps.bitmap_bytes
+    alphas: [4]u8 = .[1, 127, 128, 254]
+    for frame: cast(s32)0..3 {
+        scene.background = .{43, 107, 201, alphas[frame]}
+        if !SceneGpu.SceneGpuRender(*reference_gpu, *scene, camera, *reference).ok { return false }
+        tone := SceneGpu.SceneGpuImageTone.{scale_percent=.{100,100,100,100}}
+        if frame == 3 { tone = .{scale_percent=.{45,45,35,48}, offset=.{120,136,160,0}} }
+        if frame == 3 {
+            for at: cast(s32)0..255 {
+                first := at * 4
+                reference.pixels[first] = cast(u8)(cast(s32)reference.pixels[first] * 45 / 100 + 120)
+                reference.pixels[first+1] = cast(u8)(cast(s32)reference.pixels[first+1] * 45 / 100 + 136)
+                reference.pixels[first+2] = cast(u8)(cast(s32)reference.pixels[first+2] * 35 / 100 + 160)
+                reference.pixels[first+3] = cast(u8)(cast(s32)reference.pixels[first+3] * 48 / 100)
+            }
+        }
+        cpu := Bitmaps.BitmapCreateOwned(session.slot, session.epoch, 16, 16, reference.pixels[:])
+        if cpu.id == 0 { return false }
+        if !Paint.Resize(16,16) || !Pixmap.PixmapBeginInto(cast(u32)0x204080,16,16,empty,true) { return false }
+        slot := Pixmap.PixmapPaintImageSlot("",cpu.id)
+        if !Pixmap.PixmapGpuImageQuad(slot,.{0,0,16,16},.{0,0,16,16},.{0,0,16,16},.{0,0},0,0,.{255,255,255,255}) { return false }
+        Pixmap.PixmapEndInto()
+        if !Paint.Draw() || !Paint.Read(0,0,16,16,expected[:]) { return false }
+        Bitmaps.BitmapDrop(Bitmaps.BitmapSlot(cpu.id))
+        rendered := SceneGpu.SceneGpuRenderImage(*gpu,*scene,camera,session,native,16,16,tone)
+        if !rendered.frame.ok || !rendered.frame.accelerated { print("native image %\n", rendered.frame.diagnostic); return false }
+        if native.id != 0 && rendered.image.id != native.id { return false }
+        native = rendered.image
+        at := Bitmaps.BitmapOwnedSlot(session.slot,session.epoch,native)
+        if at < 0 || Bitmaps.BitmapOwnedSlot(foreign_session.slot,foreign_session.epoch,native) >= 0 { return false }
+        item := *Bitmaps.bitmap_images[at]
+        if frame == 0 { storage = item.native_texture }
+        if storage == 0 || item.native_texture != storage || item.pixels.count != 0 ||
+            item.premultiplied.count != 0 || gpu.readback.count != 0 ||
+            gpu.straight_texture != 0 || Bitmaps.bitmap_bytes != bytes_before + 16*16*4 { return false }
+        if Bitmaps.BitmapUpdateOwned(session.slot,session.epoch,native,reference.pixels[:]) { return false }
+        if !Pixmap.PixmapBeginInto(cast(u32)0x204080,16,16,empty,true) { return false }
+        slot = Pixmap.PixmapPaintImageSlot("",native.id)
+        if !Pixmap.PixmapGpuImageQuad(slot,.{0,0,16,16},.{0,0,16,16},.{0,0,16,16},.{0,0},0,0,.{255,255,255,255}) { return false }
+        Pixmap.PixmapEndInto()
+        if !Paint.Draw() || !Paint.Read(0,0,16,16,actual[:]) { return false }
+        for byte: cast(s32)0..1023 {
+            delta := cast(s32)actual[byte]-cast(s32)expected[byte]
+            if delta < -1 || delta > 1 { print("native image frame % byte %: % != %\n",frame,byte,actual[byte],expected[byte]);return false }
+        }
+        if frame == 1 {
+            // The owned scene and image outlive a discarded Android window.
+            Paint.Close(true)
+            unused G.EMakeCurrent(display,null,null,null)
+            Shared.Destroy(context[0])
+            context[0] = Shared.Create(display,config)
+            if context[0] == null || G.EMakeCurrent(display,surface,surface,context[0]) == 0 { return false }
+            diagnostic: [512]u8
+            if !Paint.Open(diagnostic[:]) || !Paint.Resize(16,16) { return false }
+        }
+    }
+    SessionClose(session)
+    if Bitmaps.BitmapSlot(native.id) >= 0 || Bitmaps.bitmap_bytes != bytes_before { return false }
+    return true
+}
+
 main :: () -> s32 {
     display := G.ESceneDisplay()
     if display == null || G.EInitialize(display, null, null) == 0 { return 1 }
@@ -132,10 +215,9 @@ main :: () -> s32 {
     attributes: [13]s32 = .[0x3033, 1, 0x3040, 0x40, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3038]
     config: *void; count: s32
     if G.EBindAPI(0x30a0) == 0 || G.EChooseConfig(display, *attributes[0], *config, 1, *count) == 0 || count == 0 { return 2 }
-    context_attributes: [3]s32 = .[0x3098, 3, 0x3038]
-    context := G.ECreateContext(display, config, null, *context_attributes[0])
+    context := Shared.Create(display, config)
     if context == null { return 3 }
-    defer { unused G.EDestroyContext(display, context) }
+    defer { Shared.Destroy(context) }
     surface_attributes: [5]s32 = .[0x3057, 4, 0x3056, 4, 0x3038]
     surface := Pbuffer(display, config, *surface_attributes[0])
     if surface == null { return 4 }
@@ -204,9 +286,15 @@ main :: () -> s32 {
     if !Paint.Resize(2, 2) || !Paint.Read(0, 0, 1, 1, rgba[:]) || !Pixel(rgba[:], 0, 0, 0) { return 19 }
     if !TriangleCases() { return 32 }
     if !ManagedImageCases() { return 33 }
+    if !NativeImageCases(display, config, surface, *context) { return 34 }
+    if Shared.leases != 1 { return 35 }
     Paint.Close(true)
     if Pixmap.PixmapResumeInto(2, 2, pixels, true) { return 20 }
     if !Paint.Open(diagnostic[:]) || !Paint.Resize(4, 4) { return 21 }
     Paint.Close(true)
+    unused G.EMakeCurrent(display,null,null,null)
+    Shared.Destroy(context)
+    context = null
+    if Shared.leases != 0 || Shared.root != null { return 36 }
     return 0
 }
