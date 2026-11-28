@@ -1522,6 +1522,14 @@ PixmapFillTriangle :: (triangle: ImageCanvas.MeshTriangle, color: Color) {
     if top < pixmap_clip_top { top = pixmap_clip_top }
     bottom: s32 = triangle.bottom
     if bottom > pixmap_clip_bottom { bottom = pixmap_clip_bottom }
+    run_top: s32
+    run_bottom: s32
+    run_first: s32
+    run_end: s32
+    last_first: s32
+    last_end: s32
+    left_step: s32
+    right_step: s32
     y: s32 = top
     while y < bottom {
         span := ImageCanvas.MeshTriangleRow(triangle, y)
@@ -1529,12 +1537,36 @@ PixmapFillTriangle :: (triangle: ImageCanvas.MeshTriangle, color: Color) {
         if first < pixmap_clip_left { first = pixmap_clip_left }
         end: s32 = span.end
         if end > pixmap_clip_right { end = pixmap_clip_right }
-        if first < end && pixmap_gpu_active { PixmapGpuRect(first, y, end, y + 1, color) }
-        else if first < end {
+        if pixmap_gpu_active {
+            if first < end {
+                rows := run_bottom - run_top
+                joins := rows > 0 && run_bottom == y
+                if rows > 1 {
+                    joins = joins && first - last_first == left_step && end - last_end == right_step
+                }
+                if !joins {
+                    if rows > 0 {
+                        PixmapGpuRowSpans(run_first, run_end, last_first, last_end, run_top, run_bottom, color)
+                    }
+                    run_top = y
+                    run_first = first
+                    run_end = end
+                } else if rows == 1 {
+                    left_step = first - last_first
+                    right_step = end - last_end
+                }
+                run_bottom = y + 1
+                last_first = first
+                last_end = end
+            }
+        } else if first < end {
             row: s32 = (y - pixmap_storage_top) * pixmap_width
             PixmapFillSpan(pixmap_surface[row + first:row + end], color)
         }
         y += 1
+    }
+    if pixmap_gpu_active && run_bottom > run_top {
+        PixmapGpuRowSpans(run_first, run_end, last_first, last_end, run_top, run_bottom, color)
     }
 }
 

@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Reduce native animation uploads by grouping triangle row spans and uploading
+  managed images directly from their retained premultiplied pixels.
+
 - Select the verified native TSX compiler for project defaults and all starters.
   Migrate watch and widget-interaction application fixtures to actual TSX and
   update the cheat sheet to matching published packages. Keep Markdown workspace

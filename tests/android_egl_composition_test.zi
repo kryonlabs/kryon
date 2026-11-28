@@ -2,6 +2,7 @@ G :: #import, file "../src/backend/scene_gpu_gl.zi";
 Paint :: #import, file "../src/backend/pixmap_gles.zi";
 Pixmap :: #import "kryon/pixmap";
 Gpu :: #import, file "../src/backend/pixmap_gpu.zi";
+Bitmaps :: #import "bitmap_store";
 #import "kryon/drawing_props"
 #import "kryon/geometry"
 
@@ -15,6 +16,113 @@ Pixel :: (rgba: []u8, expected_r: s32, expected_g: s32, expected_b: s32) -> bool
     g := cast(s32)rgba[1] - expected_g
     b := cast(s32)rgba[2] - expected_b
     return r >= -1 && r <= 1 && g >= -1 && g <= 1 && b >= -1 && b <= 1 && rgba[3] == 255
+}
+
+TriangleCases :: () -> bool {
+    cpu: [1024]u32
+    rgba: [4096]u8
+    empty: []u32
+    for example: cast(s32)0..37 {
+        offset := ifx example >= 2 then cast(float32)0.5 else cast(float32)0.0
+        points: [6]Vector2 = .[.{4.0 + offset, 4.0 + offset},
+        .{28.0 - offset, 4.0 + offset}, .{28.0 - offset, 28.0 - offset},
+        .{4.0 + offset, 4.0 + offset}, .{28.0 - offset, 28.0 - offset},
+        .{4.0 + offset, 28.0 - offset}]
+        if example >= 4 {
+            points[0] = .{-4.0, -2.0}
+            points[1] = .{36.0, 10.0}
+            points[2] = .{12.0, 36.0}
+        }
+        if example >= 6 {
+            for corner: cast(s32)0..2 {
+                points[corner].x = cast(float32)((example * 37 + corner * 19) % 97 - 32) +
+                cast(float32)((example + corner) % 4) * 0.25
+                points[corner].y = cast(float32)((example * 23 + corner * 41) % 97 - 32) +
+                cast(float32)((example + corner * 3) % 4) * 0.25
+            }
+        }
+        if example % 2 != 0 {
+            for at: cast(s32)0..1 {
+                swap := points[at * 3 + 1]
+                points[at * 3 + 1] = points[at * 3 + 2]
+                points[at * 3 + 2] = swap
+            }
+        }
+        count := ifx example >= 4 then cast(s32)3 else cast(s32)6
+        Paint.Record(false)
+        if !Pixmap.PixmapBeginInto(cast(u32)0x204080, 32, 32, cpu[:], true) { return false }
+        if example >= 4 { Pixmap.PixmapClipTo(.{7.0, 9.0, 16.0, 12.0}) }
+        Pixmap.RasterTriangles(points[:count], .{224, 80, 32, 128})
+        Pixmap.PixmapEndInto()
+        Paint.Record(true)
+        if !Paint.Resize(32, 32) || !Pixmap.PixmapBeginInto(cast(u32)0x204080, 32, 32, empty, true) { return false }
+        if example >= 4 { Pixmap.PixmapClipTo(.{7.0, 9.0, 16.0, 12.0}) }
+        Pixmap.RasterTriangles(points[:count], .{224, 80, 32, 128})
+        // Each diagonal half-square now needs six vertices for its complete
+        // height, plus the six background vertices, in either winding.
+        maximum := ifx example >= 4 then cast(s64)78 else cast(s64)18
+        if Gpu.pixmap_gpu_vertices.count > maximum {
+            print("triangle case % uploaded % vertices, maximum %\n", example, Gpu.pixmap_gpu_vertices.count, maximum)
+            return false
+        }
+        Pixmap.PixmapEndInto()
+        if !Paint.Draw() || !Paint.Read(0, 0, 32, 32, rgba[:]) { return false }
+        for y: cast(s32)0..31 {
+            for x: cast(s32)0..31 {
+                pixel := cpu[y * 32 + x]
+                source := ((31 - y) * 32 + x) * 4
+                if !Pixel(rgba[source:source + 4], cast(s32)((pixel >> 16) & cast(u32)255),
+                    cast(s32)((pixel >> 8) & cast(u32)255), cast(s32)(pixel & cast(u32)255)) {
+                    print("triangle case % differs at %, %\n", example, x, y)
+                    return false
+                }
+            }
+        }
+    }
+    return true
+}
+
+ManagedImageCases :: () -> bool {
+    source: [4]u8 = .[201, 107, 43, 37]
+    image := Bitmaps.BitmapCreateOwned(1, 99, 1, 1, source[:])
+    slot := Bitmaps.BitmapSlot(image.id)
+    if slot < 0 { return false }
+    defer { Bitmaps.BitmapDrop(slot) }
+    staging := Paint.staging.count
+    capacity := Paint.staging.capacity
+    if staging == 0 { return false }
+    previous := Paint.staging[0]
+    Paint.staging[0] = cast(u32)0xabcdef01
+    defer { Paint.staging[0] = previous }
+    pixels: []u32
+    rgba: [4]u8
+    texture: u32
+    for frame: cast(s32)0..2 {
+        if frame == 1 {
+            source = u8.[43, 201, 107, 128]
+            if !Bitmaps.BitmapUpdateOwned(1, 99, image, source[:]) { return false }
+        }
+        if !Paint.Resize(4, 4) || !Pixmap.PixmapBeginInto(cast(u32)0x204080, 4, 4, pixels, true) { return false }
+        image_slot := Pixmap.PixmapPaintImageSlot("", image.id)
+        if image_slot < 0 || !Pixmap.PixmapGpuImageQuad(image_slot,
+            .{0.0, 0.0, 1.0, 1.0}, .{0.0, 0.0, 4.0, 4.0},
+            .{0.0, 0.0, 4.0, 4.0}, .{0.0, 0.0}, 0.0, 0.0, .{255, 255, 255, 255}) { return false }
+        Pixmap.PixmapEndInto()
+        if !Paint.Draw() || !Paint.Read(0, 0, 1, 1, rgba[:]) { return false }
+        if Paint.staging.count != staging || Paint.staging.capacity != capacity ||
+        Paint.staging[0] != cast(u32)0xabcdef01 {
+            print("managed image copied into upload staging\n")
+            return false
+        }
+        if frame == 0 {
+            texture = Paint.images[image_slot]
+            if texture == 0 || !Pixel(rgba[:], 56, 71, 115) { return false }
+        } else {
+            if Paint.images[image_slot] != texture || !Pixel(rgba[:], 38, 133, 118) { return false }
+        }
+        if Paint.image_revisions[image_slot] != Bitmaps.bitmap_images[slot].revision { return false }
+    }
+    return true
 }
 
 main :: () -> s32 {
@@ -94,6 +202,8 @@ main :: () -> s32 {
     Pixmap.PixmapEndInto()
     if !Paint.PresentToWindow(4, 4) || !Paint.Read(3, 0, 1, 1, rgba[:]) || !Pixel(rgba[:], 0, 0, 255) { return 31 }
     if !Paint.Resize(2, 2) || !Paint.Read(0, 0, 1, 1, rgba[:]) || !Pixel(rgba[:], 0, 0, 0) { return 19 }
+    if !TriangleCases() { return 32 }
+    if !ManagedImageCases() { return 33 }
     Paint.Close(true)
     if Pixmap.PixmapResumeInto(2, 2, pixels, true) { return 20 }
     if !Paint.Open(diagnostic[:]) || !Paint.Resize(4, 4) { return 21 }

@@ -118,24 +118,29 @@ ImageTexture :: (slot: s32) -> u32 {
         if image_revisions[slot] == revision { return images[slot] }
         if image_widths[slot] != image_width || image_heights[slot] != image_height { DropImage(slot) }
     }
-    // Staging keeps the capacity of its largest upload, which a smaller image
-    // reuses. A bound below that capacity would refuse the smaller image and
-    // drop the whole presenter to software.
-    limit := ifx staging.capacity > count then staging.capacity else count
-    if !VecResizeBounded(staging, count, limit) { return 0 }
+    // Managed images already retain the premultiplied pixels prepared by
+    // BitmapUpdateOwned. GL consumes this pointer synchronously; no callback
+    // or bitmap allocation can replace its storage during the upload.
+    pixels: *void
     if slot >= P.PixmapManagedImageStart {
         item := *Bitmaps.bitmap_images[slot - P.PixmapManagedImageStart]
-        PremultiplyPixels(item.pixels[:], count)
+        if item.premultiplied.count < count { return 0 }
+        pixels = cast(*void)*item.premultiplied[0]
     } else {
+        // Staging keeps the capacity of its largest asset upload. A smaller
+        // image reuses it without refusing a bound below that capacity.
+        limit := ifx staging.capacity > count then staging.capacity else count
+        if !VecResizeBounded(staging, count, limit) { return 0 }
         PremultiplyPixels(P.pixmap_image_pixels[slot].value, count)
+        pixels = cast(*void)*staging[0]
     }
     if images[slot] == 0 {
-        images[slot] = NewTexture(image_width, image_height, cast(*void)*staging[0])
+        images[slot] = NewTexture(image_width, image_height, pixels)
         if images[slot] == 0 { return 0 }
     } else {
         G.BindTexture(Texture2DTarget, images[slot])
         UploadRectangle(Texture2DTarget, 0, 0, 0, image_width, image_height,
-            Rgba, ByteType, cast(*void)*staging[0])
+            Rgba, ByteType, pixels)
     }
     image_widths[slot] = image_width; image_heights[slot] = image_height
     image_revisions[slot] = revision

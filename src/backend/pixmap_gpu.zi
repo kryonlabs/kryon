@@ -186,6 +186,47 @@ PixmapGpuRect :: (left: s32, top: s32, right: s32, bottom: s32, color: Color) {
         white, white, white, white, color, -1, false)
 }
 
+// Consecutive raster spans whose integer edges advance by the same amount
+// per row fit one trapezoid. Its edges meet each pixel centre at the exact
+// integer span boundaries, preserving the CPU fill rule without uploading
+// six vertices for every row of an animated triangle.
+PixmapGpuRowSpans :: (first: s32, end: s32, last_first: s32, last_end: s32,
+    top: s32, bottom: s32, color: Color) {
+    rows := bottom - top
+    if rows <= 1 || (first == last_first && end == last_end) {
+        PixmapGpuRect(first, top, end, bottom, color)
+        return
+    }
+    left_step := (last_first - first) / (rows - 1)
+    right_step := (last_end - end) / (rows - 1)
+    left_top := cast(float32)first - cast(float32)left_step * 0.5
+    right_top := cast(float32)end - cast(float32)right_step * 0.5
+    left_bottom := cast(float32)last_first + cast(float32)left_step * 0.5
+    right_bottom := cast(float32)last_end + cast(float32)right_step * 0.5
+    // A narrow tip may cross before the first or after the last pixel row.
+    // Keep those exceptional spans as rectangles rather than self-intersect.
+    if left_top > right_top || left_bottom > right_bottom {
+        for row: cast(s32)0..rows - 1 {
+            PixmapGpuRect(first + row * left_step, top + row,
+                end + row * right_step, top + row + 1, color)
+        }
+        return
+    }
+    white := cast(float32)PixmapGpuWhiteSide / 2.0 / cast(float32)PixmapGpuAtlasSide
+    a := PixmapGpuVertex.{left_top, cast(float32)top, color.r, color.g, color.b, color.a, white, white}
+    b := PixmapGpuVertex.{right_top, cast(float32)top, color.r, color.g, color.b, color.a, white, white}
+    c := PixmapGpuVertex.{right_bottom, cast(float32)bottom, color.r, color.g, color.b, color.a, white, white}
+    d := PixmapGpuVertex.{left_bottom, cast(float32)bottom, color.r, color.g, color.b, color.a, white, white}
+    PixmapGpuBatchFor(-1, false)
+    unused VecPush(pixmap_gpu_vertices, a)
+    unused VecPush(pixmap_gpu_vertices, b)
+    unused VecPush(pixmap_gpu_vertices, c)
+    unused VecPush(pixmap_gpu_vertices, a)
+    unused VecPush(pixmap_gpu_vertices, c)
+    unused VecPush(pixmap_gpu_vertices, d)
+    pixmap_gpu_run_open = false
+}
+
 // Per-pixel effects (narrow glyphs, warped images) join into runs along a row.
 PixmapGpuPixel :: (x: s32, y: s32, color: Color) {
     if pixmap_gpu_run_open && pixmap_gpu_run_right == x && pixmap_gpu_run_top == y &&
