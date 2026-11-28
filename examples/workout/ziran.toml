@@ -7,7 +7,7 @@ links = ["GL", "EGL"]
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "fe57aa00fe91541afd347d3be0aad7fcf8d3044f"
+ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -28,4 +28,4 @@ frame_mode = "events"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "0724d828113af5fba018c66103e6566ed733750e"
+ref = "f2156efb5b62e55e8514e235d60841088c7049b1"
