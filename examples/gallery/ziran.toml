@@ -6,7 +6,7 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "f15211470c1f0e256be93112780233904da3226a"
+ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -33,12 +33,12 @@ assets = "assets"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "0724d828113af5fba018c66103e6566ed733750e"
+ref = "f2156efb5b62e55e8514e235d60841088c7049b1"
 
 [dependencies.plot]
 git = "https://git.waozi.xyz/kryonlabs/plot.git"
-ref = "f8dfe1ea005e55b9975d4c0fab885bee640c6d96"
+ref = "c46c8d44eb465f5caf0a3cd0b7f89061a9903fea"
 
 [dependencies.data_views]
 git = "https://git.waozi.xyz/kryonlabs/data-views.git"
-ref = "0b0c051d922cb618880a054e2b92f2b96c1f2444"
+ref = "22b4a08d9fdf776517cb7f9e5bbc8d32cf33d549"

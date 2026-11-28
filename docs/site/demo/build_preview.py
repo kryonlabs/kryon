@@ -23,10 +23,10 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     env.setdefault('EM_CACHE', str(ziran / 'build/emscripten-cache'))
     command = [str(ziran / 'build/bin/ziran'), 'run', '--target=c', str(ziran / 'scripts/build_playground.zi'), '--emcc', emcc, '--output-dir', str(output)]
-    embeds = [str(ROOT / 'src') + '@/kryon']
+    embeds = []
     for name in ('preview_entry', 'preview_protocol'):
         embeds.append(str(Path(__file__).parent / ('src/' + name + '.zi')) + '@/' + name + '.zi')
-    embeds.extend(compiler_embeds(core=ROOT))
+    embeds.extend(compiler_embeds())
     for mount in embeds: command += ['--embed-file', mount]
     subprocess.run(command, cwd=ziran, env=env, check=True)
     print('Built canonical browser compiler with gallery source mounts')

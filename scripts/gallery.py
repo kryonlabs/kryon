@@ -173,8 +173,9 @@ def compiler_paths(modules):
                 # must precede every bare source mount below.
                 paths.append(dependency + '_source=/exports/' + dependency + '/_plain')
                 paths.append('/exports/' + dependency + '/_plain')
-    roots = tomllib.loads((ROOT / 'ziran.toml').read_text())['package']['module_roots']
-    shared_roots = {path.parent.as_posix() for path in shared_example_exports().values()}
+    core = compiler_package('kryon')
+    roots = tomllib.loads((core / 'ziran.toml').read_text())['package']['module_roots']
+    shared_roots = {path.parent.as_posix() for path in shared_example_exports(core).values()}
     for root in roots:
         if root in shared_roots:
             virtual = '/kryon/' + root
@@ -187,7 +188,7 @@ def compiler_paths(modules):
         # a longer scope mount so their identities stay distinct, matching
         # the per-dependency loop below. These mounts are also the route the
         # _plain stubs use to reach the real modules.
-        base = ROOT / root
+        base = core / root
         for child in sorted(base.iterdir()) if base.is_dir() else []:
             if (child / 'module.zi').is_file():
                 paths.append('kryon_source_' + child.name + '=' + virtual + '/' + child.name)
@@ -206,18 +207,18 @@ def compiler_paths(modules):
     return list(dict.fromkeys(paths))
 
 
-def compiler_package(dependency, ziran='ziran', core=ROOT):
-    if dependency == 'kryon': return Path(core)
+def compiler_package(dependency, ziran='ziran'):
     command = [ziran, 'pkg', 'path', dependency]
     if not (PROJECT / 'ziran.local.toml').exists(): command.append('--locked')
     return Path(subprocess.check_output(command, cwd=PROJECT, text=True).strip())
 
 
-def compiler_embeds(ziran='ziran', core=ROOT):
+def compiler_embeds(ziran='ziran'):
+    core = compiler_package('kryon', ziran)
     modules = enabled_modules()
-    embeds = [str(PROJECT / 'src/palette.zi') + '@/palette.zi', str(ROOT / 'examples/shared/widget_context.zi') + '@/widget_context.zi']
+    embeds = [str(core / 'src') + '@/kryon', str(PROJECT / 'src/palette.zi') + '@/palette.zi', str(ROOT / 'examples/shared/widget_context.zi') + '@/widget_context.zi']
     for module in modules:
-        package = compiler_package(module['dependency'], ziran, core)
+        package = core if module['dependency'] == 'kryon' else compiler_package(module['dependency'], ziran)
         aliases = export_aliases(module['dependency'], package)
         if module['dependency'] != 'kryon':
             # The wasm loader probes plain imports from the importing file's
