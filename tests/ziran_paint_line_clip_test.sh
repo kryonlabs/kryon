@@ -10,7 +10,7 @@ entry=$module:Main
 binding=kryon/raster:RasterLine=$module:RecordLine
 source=$repo/tests/$module.zi
 
-"$ziran" ir --project --bind "$binding" --entry "$entry" --root "$repo/tests" -o "$work/ir" "$source"
+"$ziran" ir $kryon_project_args --bind "$binding" --entry "$entry" --root "$repo/tests" -o "$work/ir" "$source"
 for form in source saved; do
     input=$source
     root=$repo/tests
@@ -20,9 +20,9 @@ for form in source saved; do
         input=$root/$module.zir
         set --
     fi
-    "$ziran" build --project "$@" --target=c --exe --root "$root" --entry "$entry" -o "$work/$form" "$input"
+    "$ziran" build $kryon_project_args "$@" --target=c --exe --root "$root" --entry "$entry" -o "$work/$form" "$input"
     "$work/$form/$module"
-    "$ziran" bundle --project "$@" --root "$root" --entry "$entry" -o "$work/$form.zx" "$input"
+    "$ziran" bundle $kryon_project_args "$@" --root "$root" --entry "$entry" -o "$work/$form.zx" "$input"
     result=$("$ziran" run --project "$work/$form.zx")
     if [ "$result" != 0 ]; then
         printf '%s\n' "$result" >&2

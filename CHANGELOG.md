@@ -39,6 +39,10 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Bind frame-replay input to the bundle's checked entry module and remove the
+  redundant module-name argument. Keep native fixture text and paint views
+  within their valid frame or request scope under the ownership checker.
+
 - Generate clean TSX starters with the verified Ziran, Kryon and CSS package
   pins. Initialize partial native records through their checked native types,
   enable TypeScript editor validation, and document compiler-generated bindings

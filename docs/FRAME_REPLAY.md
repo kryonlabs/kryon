@@ -72,10 +72,14 @@ raster effects. Ordinary `EndFrame()` needs no capture bindings.
 Run a portable bundle with:
 
 ```sh
-tools/frame-replay.sh app.zx app trace.txt capture.json
+tools/frame-replay.sh app.zx trace.txt capture.json
 tools/frame-inspect.sh capture.json 3 1
 tools/frame-inspect.sh --diff baseline.json candidate.json
 ```
+
+The replay host binds input polling to the bundle's checked entry module.
+`PollPointer` or `PollFrameInput` belongs in that module; no module-name argument
+or knowledge of a package's private identity is needed.
 
 The inspector prints a frame's inputs and nodes, or a selected node with its
 paint commands, colors, font sizes and clips. Comparison reports the first

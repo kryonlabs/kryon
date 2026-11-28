@@ -48,8 +48,10 @@ Frame :: () -> bool {
     }
     if TestDriverKeyPressed(DRIVER_KEY_ENTER) { enter_presses += 1 }
     if CommitFrame(session) != cast(FrameStatus)FrameOk { return false }
-    capture := TestDriverCapturePath()
-    if capture != "" && host_captures { TestDriverCaptured(WriteEntireFile(capture, "frame")) }
+    {
+        capture := TestDriverCapturePath()
+        if capture != "" && host_captures { TestDriverCaptured(WriteEntireFile(capture, "frame")) }
+    }
     TestDriverFrame(session)
     return true
 }
@@ -62,8 +64,10 @@ main :: () -> s32 {
     driver := DriverOpen(directory)
     driver.pump = Frame
     if !DriverWait(*driver, .{label = "Save", role = "button"}, 5000) { return 2 }
-    save := driver.nodes[0]
-    if save.x != 20.0 || save.width != 100.0 || !save.visible || !save.enabled { return 3 }
+    {
+        save := driver.nodes[0]
+        if save.x != 20.0 || save.width != 100.0 || !save.visible || !save.enabled { return 3 }
+    }
     if DriverFind(*driver, .{label = "Below"}) != 0 { return 4 }
     if DriverFind(*driver, .{label = "Below", hidden = true}) != 1 { return 5 }
     if !DriverPress(*driver, .{label = "Save"}) || clicks != 1 { return 6 }
@@ -72,8 +76,10 @@ main :: () -> s32 {
     if !DriverType(*driver, "a\tb") || typed_count != 3 || typed[1] != #char "\t" { return 9 }
     if !DriverKey(*driver, DRIVER_KEY_ENTER, false, false) || enter_presses != 1 { return 10 }
     if !DriverWaitIdle(*driver, 2, 5000) { return 11 }
-    text := DriverText(*driver)
-    if text != "Save\nSaved\n" { return 12 }
+    {
+        text := DriverText(*driver)
+        if text != "Save\nSaved\n" { return 12 }
+    }
     if !DriverTap(*driver, 70.0, 40.0) || clicks != 2 { return 13 }
     // A press on nothing fails with the app's reason and what it showed.
     if DriverSend(*driver, "press", "\tlabel=Missing", 2000) && driver.ok { return 14 }

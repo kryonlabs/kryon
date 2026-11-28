@@ -537,11 +537,13 @@ main :: () -> s32 {
     if TreeNodeAt(clear_session, clear_node).kind != WidgetKindButton { return 41 }
     TreePointerUpdate(clear_session, PointerFrame.{225.0, 34.0, true, true, true})
     TreeStart(clear_session, 1, Rectangle.{0.0, 0.0, 300.0, 160.0})
-    cleared := TextField.Draw(clear_session, clear_props)
-    if !TreeFinish(clear_session) { return 42 }
-    if !cleared.edit.changed || cleared.edit.start != 0 || cleared.edit.end != 7 ||
-    cleared.edit.replacement != "" || !cleared.focused || cleared.cursor != 0 ||
-    cleared.anchor != 0 || cleared.scroll_x != 0 { return 43 }
+    {
+        cleared := TextField.Draw(clear_session, clear_props)
+        if !TreeFinish(clear_session) { return 42 }
+        if !cleared.edit.changed || cleared.edit.start != 0 || cleared.edit.end != 7 ||
+        cleared.edit.replacement != "" || !cleared.focused || cleared.cursor != 0 ||
+        cleared.anchor != 0 || cleared.scroll_x != 0 { return 43 }
+    }
     clear_props.value = ""
     TreeStart(clear_session, 1, Rectangle.{0.0, 0.0, 300.0, 160.0})
     unused TextField.Draw(clear_session, clear_props)
@@ -562,6 +564,16 @@ main :: () -> s32 {
     return 0
 }
 
+// State application only needs these scalar facts and the owned edit bytes
+// staged by the caller; no borrowed draw result crosses the state mutation.
+ResultScalars :: (result: TextField.Result) -> TextField.Result {
+    return .{.cursor = result.cursor, .anchor = result.anchor,
+        .scroll_x = result.scroll_x, .focused = result.focused,
+        .committed = result.committed, .escaped = result.escaped,
+        .edit = .{.changed = result.edit.changed, .start = result.edit.start,
+            .end = result.edit.end}}
+}
+
 // Exercise the caller-owned API with real field edits and navigation, rather
 // than implementing a second test-only edit application path.
 OwnedField :: () -> s32 {
@@ -573,15 +585,27 @@ OwnedField :: () -> s32 {
         .cursor = 3, .anchor = 1, .focused = true}
     props: TextField.Props = .{.key = cast(u64)991,
         .bounds = Rectangle.{20.0, 20.0, 220.0, 36.0}, .label = "Owned"}
+    apply: TextField.Result
+    replacement: [12]u8
+    replacement_count: s64
     props.input.text = "Q"
     props.input.focus = true
     BeginFrame(session, cast(u64)1, Rectangle.{0.0, 0.0, 300.0, 100.0})
-    edited := TextField.Draw(session, TextField.StateProps(state, props))
-    if !edited.edit.changed { return 31 }
-    if edited.edit.start != 1 { return 32 }
-    if edited.edit.end != 3 { return 33 }
-    if edited.edit.replacement != "Q" { return 34 }
-    if !TextField.StateApplyResult(*state, edited) { return 21 }
+    {
+        edited := TextField.Draw(session, TextField.StateProps(state, props))
+        if !edited.edit.changed { return 31 }
+        if edited.edit.start != 1 { return 32 }
+        if edited.edit.end != 3 { return 33 }
+        if edited.edit.replacement != "Q" { return 34 }
+        apply = ResultScalars(edited)
+        replacement_count = edited.edit.replacement.count
+        if replacement_count > replacement.count { return 35 }
+        for index: cast(s64)0..replacement_count - 1 {
+            replacement[index] = edited.edit.replacement[index]
+        }
+    }
+    apply.edit.replacement = TextView(replacement[:replacement_count])
+    if !TextField.StateApplyResult(*state, apply) { return 21 }
     if TextView(bytes[:state.length]) != "AQB" { return 22 }
     if state.cursor != 2 { return 23 }
     if state.anchor != 2 { return 24 }
@@ -596,17 +620,23 @@ OwnedField :: () -> s32 {
     if EndFrame(session) != cast(FrameStatus)FrameOk { return 1 }
     props.input = TextField.Input.{.left = true, .shift = true, .commit = true}
     BeginFrame(session, cast(u64)1, Rectangle.{0.0, 0.0, 300.0, 100.0})
-    edited = TextField.Draw(session, TextField.StateProps(state, props))
-    if EndFrame(session) != cast(FrameStatus)FrameOk { return 3 }
-    if !TextField.StateApplyResult(*state, edited) || state.cursor != 1 ||
-        state.anchor != 2 || !edited.committed || TextView(bytes[:state.length]) != "AQB" {
+    {
+        edited := TextField.Draw(session, TextField.StateProps(state, props))
+        if EndFrame(session) != cast(FrameStatus)FrameOk { return 3 }
+        apply = ResultScalars(edited)
+    }
+    if !TextField.StateApplyResult(*state, apply) || state.cursor != 1 ||
+    state.anchor != 2 || !apply.committed || TextView(bytes[:state.length]) != "AQB" {
         return 4
     }
     props.input = TextField.Input.{.blur = true}
     BeginFrame(session, cast(u64)1, Rectangle.{0.0, 0.0, 300.0, 100.0})
-    edited = TextField.Draw(session, TextField.StateProps(state, props))
-    if EndFrame(session) != cast(FrameStatus)FrameOk { return 5 }
-    if !TextField.StateApplyResult(*state, edited) || state.focused { return 6 }
+    {
+        edited := TextField.Draw(session, TextField.StateProps(state, props))
+        if EndFrame(session) != cast(FrameStatus)FrameOk { return 5 }
+        apply = ResultScalars(edited)
+    }
+    if !TextField.StateApplyResult(*state, apply) || state.focused { return 6 }
     unused SessionClose(session)
     return 0
 }
@@ -657,7 +687,7 @@ PasswordKeyboard :: () -> s32 {
     bytes: [32]u8
     state := TextField.State.{.bytes = bytes[:], .focused = true}
     if !TextField.StateApplyEdit(*state, TextField.Edit.{.changed = true,
-        .replacement = "Aé🔑z"}) { return 1 }
+            .replacement = "Aé🔑z"}) { return 1 }
     props: TextField.Props = .{.key = 992, .bounds = .{20.0, 20.0, 220.0, 36.0},
         .label = "Secret", .secure = true, .display_value = "••••"}
     step: s32 = 0
@@ -678,27 +708,39 @@ PasswordKeyboard :: () -> s32 {
         if step == 10 { props.input = TextFieldInputFor(KeyBackspace, 0, "") }
         if step == 13 { props.input = TextFieldInputFor(KeyDelete, 0, "") }
         BeginFrame(session, 1, .{0.0, 0.0, 300.0, 100.0})
-        result := TextField.Draw(session, TextField.StateProps(state, props))
-        if result.clipboard_write || result.clipboard_text != "" { return 3 }
-        if step == 1 || step == 2 || step == 3 || step == 4 {
-            if result.cursor != 8 || result.anchor != 0 || result.edit.changed { return 4 }
+        apply: TextField.Result
+        replacement: [32]u8
+        replacement_count: s64
+        {
+            result := TextField.Draw(session, TextField.StateProps(state, props))
+            if result.clipboard_write || result.clipboard_text != "" { return 3 }
+            if step == 1 || step == 2 || step == 3 || step == 4 {
+                if result.cursor != 8 || result.anchor != 0 || result.edit.changed { return 4 }
+            }
+            if (step == 9 || step == 12) && (result.cursor != 3 || result.anchor != 0 ||
+                result.edit.changed) { return 13 }
+            if step == 5 && (!result.edit.changed || result.edit.start != 0 ||
+                result.edit.end != 8 || result.edit.replacement != "é") { return 5 }
+            if step == 6 && (result.cursor != 0 || result.anchor != 2) { return 6 }
+            if (step == 7 || step == 10 || step == 13) && (!result.edit.changed ||
+                result.edit.start != 0 || result.edit.end != state.length) { return 7 }
+            for index: cast(s32)0..PendingPaintCount(session) - 1 {
+                paint := PendingPaintAt(session, index)
+                if paint.value == "Aé🔑z" || paint.value == "é" || paint.value == "abc" { return 10 }
+            }
+            if EndFrame(session) != cast(FrameStatus)FrameOk { return 2 }
+            if !TreeNodeAt(session, result.node).secure { return 8 }
+            hidden: [32]u8
+            if TreeTextRange(session, result.node, 0, state.length, hidden[:]) != "" { return 9 }
+            apply = ResultScalars(result)
+            replacement_count = result.edit.replacement.count
+            if replacement_count > replacement.count { return 14 }
+            for index: cast(s64)0..replacement_count - 1 {
+                replacement[index] = result.edit.replacement[index]
+            }
         }
-        if (step == 9 || step == 12) && (result.cursor != 3 || result.anchor != 0 ||
-            result.edit.changed) { return 13 }
-        if step == 5 && (!result.edit.changed || result.edit.start != 0 ||
-            result.edit.end != 8 || result.edit.replacement != "é") { return 5 }
-        if step == 6 && (result.cursor != 0 || result.anchor != 2) { return 6 }
-        if (step == 7 || step == 10 || step == 13) && (!result.edit.changed ||
-            result.edit.start != 0 || result.edit.end != state.length) { return 7 }
-        for index: cast(s32)0..PendingPaintCount(session) - 1 {
-            paint := PendingPaintAt(session, index)
-            if paint.value == "Aé🔑z" || paint.value == "é" || paint.value == "abc" { return 10 }
-        }
-        if EndFrame(session) != cast(FrameStatus)FrameOk { return 2 }
-        if !TreeNodeAt(session, result.node).secure { return 8 }
-        hidden: [32]u8
-        if TreeTextRange(session, result.node, 0, state.length, hidden[:]) != "" { return 9 }
-        if !TextField.StateApplyResult(*state, result) { return 11 }
+        apply.edit.replacement = TextView(replacement[:replacement_count])
+        if !TextField.StateApplyResult(*state, apply) { return 11 }
         if (step == 7 || step == 10 || step == 13) && state.length != 0 { return 12 }
         step += 1
     }

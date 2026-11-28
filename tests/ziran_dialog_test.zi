@@ -31,15 +31,26 @@ Frame :: () -> DialogResult {
 #program_export
 main :: () -> s32 {
     test_session = SessionOpen(); if !SessionValid(test_session) { return 1 }
-    first := Frame()
-    if first.node < 0 || first.accepted || first.cancelled || first.list.selected_index != 1 { return 2 }
-    field_changed = true; edited := Frame()
-    if !edited.field.edit.changed || edited.field.edit.replacement != "!" || edited.field.edit.start != 6 { return 3 }
+    {
+        first := Frame()
+        if first.node < 0 || first.accepted || first.cancelled || first.list.selected_index != 1 { return 2 }
+    }
+    field_changed = true
+    {
+        edited := Frame()
+        if !edited.field.edit.changed || edited.field.edit.replacement != "!" || edited.field.edit.start != 6 { return 3 }
+    }
     field_changed = false; accept = true; disabled = true
     if Frame().accepted { return 4 }
-    disabled = false; accepted := Frame()
-    if !accepted.accepted || accepted.cancelled { return 5 }
-    cancel = true; cancelled := Frame()
-    if cancelled.accepted || !cancelled.cancelled { return 6 }
+    disabled = false
+    {
+        accepted := Frame()
+        if !accepted.accepted || accepted.cancelled { return 5 }
+    }
+    cancel = true
+    {
+        cancelled := Frame()
+        if cancelled.accepted || !cancelled.cancelled { return 6 }
+    }
     return 0
 }

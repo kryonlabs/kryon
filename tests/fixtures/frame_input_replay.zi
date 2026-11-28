@@ -24,12 +24,6 @@ ime_selection: s32;
 ime_bytes: [256]u8;
 ime_length: s32;
 
-RememberComposition :: (state: CompositionState) {
-    ime_active = state.active; ime_cursor = state.cursor; ime_selection = state.selection_length
-    ime_length = cast(s32)state.text.count
-    for byte: 0..ime_length - 1 { ime_bytes[byte] = state.text[byte] }
-}
-
 Editor :: (input: FrameInput) -> TextField.Result {
     props: TextField.Props
     props.key = 20; props.focus_id = 20; props.focused = true
@@ -41,18 +35,15 @@ Editor :: (input: FrameInput) -> TextField.Result {
     return TextField.Draw(session, props)
 }
 
-ApplyEdit :: (edit: TextField.Edit) -> bool {
-    if !edit.changed { return true }
+StageEdit :: (edit: TextField.Edit, output: []u8) -> s32 {
+    if !edit.changed { return length }
     next: s32 = length - (edit.end - edit.start) + cast(s32)edit.replacement.count
-    if edit.start < 0 || edit.end < edit.start || edit.end > length || next > 256 { return false }
-    output: [256]u8
+    if edit.start < 0 || edit.end < edit.start || edit.end > length || next > 256 { return -1 }
     at: s32 = 0
     for i: 0..edit.start - 1 { output[at] = value[i]; at += 1 }
     for i: 0..cast(s32)edit.replacement.count - 1 { output[at] = edit.replacement[i]; at += 1 }
     for i: edit.end..length - 1 { output[at] = value[i]; at += 1 }
-    for i: 0..next - 1 { value[i] = output[i] }
-    length = next
-    return true
+    return next
 }
 
 #program_export
@@ -63,8 +54,24 @@ Frame :: () -> s32 {
     input: FrameInput = PollFrameInput()
     if !FrameInputApply(session, input) { return -1 }
     BeginFrame(session, 1, .{0.0, 0.0, input.width, input.height})
-    result: TextField.Result = Editor(input)
-    cursor = result.cursor; anchor = result.anchor; RememberComposition(result.composition)
+    // Read the widget's borrowed edit/composition before changing either model
+    // buffer. The two snapshots survive the result's frame-local lifetime.
+    next_value: [256]u8
+    next_ime: [256]u8
+    next_length: s32
+    changed: bool
+    {
+        result := Editor(input)
+        cursor = result.cursor; anchor = result.anchor
+        ime_active = result.composition.active
+        ime_cursor = result.composition.cursor
+        ime_selection = result.composition.selection_length
+        ime_length = cast(s32)result.composition.text.count
+        for byte: 0..ime_length - 1 { next_ime[byte] = result.composition.text[byte] }
+        next_length = StageEdit(result.edit, next_value[:])
+        changed = result.edit.changed
+    }
+    for byte: 0..ime_length - 1 { ime_bytes[byte] = next_ime[byte] }
     if input.width == 13.0 {
         TreeSubmitCurrent(session, 99, WidgetKindButton, .{})
         // Ordinary repeats are accepted; exhaust their derived keys so this
@@ -75,6 +82,10 @@ Frame :: () -> s32 {
         TreeSubmitCurrent(session, 99, WidgetKindButton, .{})
     }
     if !EndFrameCapture(session) { return -1 }
-    if !ApplyEdit(result.edit) { return -2 }
+    if next_length < 0 { return -2 }
+    if changed {
+        for byte: 0..next_length - 1 { value[byte] = next_value[byte] }
+        length = next_length
+    }
     return length
 }

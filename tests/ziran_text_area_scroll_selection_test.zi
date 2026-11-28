@@ -62,67 +62,113 @@ PositionedCorrection :: () -> s32 {
         .bounds = Rectangle.{0.0, 0.0, 240.0, 140.0},
         .value = "alpha bravo\ncharlie delta\necho foxtrot\ngolf hotel"}
     unused PlacedFrame(session, props)
+    // Only scalar cursor facts outlive a frame's borrowed edit and view.
+    pressed_cursor: s32
+    pressed_anchor: s32
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, true, true, false})
-    pressed := PlacedFrame(session, props)
-    if pressed.cursor <= 0 || pressed.anchor != pressed.cursor { return 14 }
-    props.cursor = pressed.cursor
-    props.anchor = pressed.anchor
-    props.focused = pressed.focused
+    {
+        pressed := PlacedFrame(session, props)
+        if pressed.cursor <= 0 || pressed.anchor != pressed.cursor { return 14 }
+        pressed_cursor = pressed.cursor
+        pressed_anchor = pressed.anchor
+        props.cursor = pressed.cursor
+        props.anchor = pressed.anchor
+        props.focused = pressed.focused
+    }
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, false, false, true})
-    released := PlacedFrame(session, props)
-    if released.cursor != pressed.cursor || released.anchor != pressed.anchor { return 15 }
-    ApplyAreaResult(*props, released)
+    {
+        released := PlacedFrame(session, props)
+        if released.cursor != pressed_cursor || released.anchor != pressed_anchor { return 15 }
+        ApplyAreaResult(*props, released)
+    }
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, false, false, false})
-    redrawn := PlacedFrame(session, props)
-    if redrawn.cursor != pressed.cursor || redrawn.anchor != pressed.anchor { return 16 }
-    ApplyAreaResult(*props, redrawn)
+    {
+        redrawn := PlacedFrame(session, props)
+        if redrawn.cursor != pressed_cursor || redrawn.anchor != pressed_anchor { return 16 }
+        ApplyAreaResult(*props, redrawn)
+    }
     original := props.value
     props.input.text = "é"
-    inserted := PlacedFrame(session, props)
-    if !inserted.edit.changed || inserted.edit.start != pressed.cursor ||
-    inserted.edit.end != pressed.cursor || inserted.cursor != pressed.cursor + 2 { return 17 }
-    ApplyAreaResult(*props, inserted)
+    inserted_cursor: s32
+    {
+        inserted := PlacedFrame(session, props)
+        if !inserted.edit.changed || inserted.edit.start != pressed_cursor ||
+        inserted.edit.end != pressed_cursor || inserted.cursor != pressed_cursor + 2 { return 17 }
+        inserted_cursor = inserted.cursor
+        ApplyAreaResult(*props, inserted)
+    }
     props.input = .{}
-    redrawn = PlacedFrame(session, props)
-    if redrawn.cursor != inserted.cursor || redrawn.anchor != inserted.cursor { return 18 }
+    {
+        redrawn := PlacedFrame(session, props)
+        if redrawn.cursor != inserted_cursor || redrawn.anchor != inserted_cursor { return 18 }
+    }
     props.input.backspace = true
-    deleted := PlacedFrame(session, props)
-    if !deleted.edit.changed || deleted.edit.start != pressed.cursor ||
-    deleted.edit.end != inserted.cursor || deleted.cursor != pressed.cursor { return 19 }
-    ApplyAreaResult(*props, deleted)
+    {
+        deleted := PlacedFrame(session, props)
+        if !deleted.edit.changed || deleted.edit.start != pressed_cursor ||
+        deleted.edit.end != inserted_cursor || deleted.cursor != pressed_cursor { return 19 }
+        ApplyAreaResult(*props, deleted)
+    }
     if props.value != original { return 20 }
     props.input = .{}
     props.input.left = true
-    moved := PlacedFrame(session, props)
-    if moved.cursor >= pressed.cursor || moved.anchor != moved.cursor { return 21 }
-    ApplyAreaResult(*props, moved)
+    moved_cursor: s32
+    moved_anchor: s32
+    {
+        moved := PlacedFrame(session, props)
+        if moved.cursor >= pressed_cursor || moved.anchor != moved.cursor { return 21 }
+        moved_cursor = moved.cursor
+        moved_anchor = moved.anchor
+        ApplyAreaResult(*props, moved)
+    }
     props.input = .{}
-    redrawn = PlacedFrame(session, props)
-    if redrawn.cursor != moved.cursor || redrawn.anchor != moved.anchor { return 22 }
+    {
+        redrawn := PlacedFrame(session, props)
+        if redrawn.cursor != moved_cursor || redrawn.anchor != moved_anchor { return 22 }
+    }
     // Android's touch hit testing and long press use the same retained origin.
     TextTouchInstall(TouchClock)
     TreePointerUpdate(session, PointerFrame.{20.0, 12.0, true, true, false})
-    pressed = PlacedFrame(session, props)
-    ApplyAreaResult(*props, pressed)
+    {
+        pressed := PlacedFrame(session, props)
+        pressed_cursor = pressed.cursor
+        pressed_anchor = pressed.anchor
+        ApplyAreaResult(*props, pressed)
+    }
     TreePointerUpdate(session, PointerFrame.{20.0, 12.0, false, false, true})
-    released = PlacedFrame(session, props)
-    if released.cursor != pressed.cursor || released.anchor != pressed.anchor { return 23 }
-    ApplyAreaResult(*props, released)
+    released_cursor: s32
+    released_anchor: s32
+    {
+        released := PlacedFrame(session, props)
+        if released.cursor != pressed_cursor || released.anchor != pressed_anchor { return 23 }
+        released_cursor = released.cursor
+        released_anchor = released.anchor
+        ApplyAreaResult(*props, released)
+    }
     TreePointerUpdate(session, PointerFrame.{20.0, 12.0, false, false, false})
-    redrawn = PlacedFrame(session, props)
-    if redrawn.cursor != released.cursor || redrawn.anchor != released.anchor { return 24 }
+    {
+        redrawn := PlacedFrame(session, props)
+        if redrawn.cursor != released_cursor || redrawn.anchor != released_anchor { return 24 }
+    }
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, true, true, false})
-    pressed = PlacedFrame(session, props)
-    ApplyAreaResult(*props, pressed)
-    word := TextTouchWord(props.value, pressed.cursor)
+    {
+        pressed := PlacedFrame(session, props)
+        pressed_cursor = pressed.cursor
+        ApplyAreaResult(*props, pressed)
+    }
+    word := TextTouchWord(props.value, pressed_cursor)
     touch_time += 600
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, true, false, false})
-    held := PlacedFrame(session, props)
-    if held.anchor != word.anchor || held.cursor != word.cursor { return 25 }
-    ApplyAreaResult(*props, held)
+    {
+        held := PlacedFrame(session, props)
+        if held.anchor != word.anchor || held.cursor != word.cursor { return 25 }
+        ApplyAreaResult(*props, held)
+    }
     TreePointerUpdate(session, PointerFrame.{12.0, 12.0, false, false, true})
-    released = PlacedFrame(session, props)
-    if released.anchor != word.anchor || released.cursor != word.cursor { return 26 }
+    {
+        released := PlacedFrame(session, props)
+        if released.anchor != word.anchor || released.cursor != word.cursor { return 26 }
+    }
     unused SessionClose(session)
     return 0
 }
@@ -143,68 +189,94 @@ main :: () -> s32 {
         .value = "abcd\nefgh\nijkl\nmnop\nqrst\nuvwx\nyzAB\nCDEF\nGHIJ\nKLMN", .read_only = true}
     unused Frame(session, props)
     TreePointerUpdate(session, PointerFrame.{31.0, 36.0, true, true, false})
-    result := Frame(session, props)
-    if result.anchor != 0 || result.cursor != 0 { return 1 }
-    props.anchor = result.anchor; props.cursor = result.cursor
-    props.focused = result.focused
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 0 { return 1 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+        props.focused = result.focused
+    }
     TreePointerUpdate(session, PointerFrame.{60.0, 36.0, true, false, false})
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 4 { return 2 }
-    props.anchor = result.anchor; props.cursor = result.cursor
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 4 { return 2 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+    }
     // A read-only caller may not retain the optional selecting flag. The
     // byte anchor still belongs to the press, not the scrolled pointer hit.
     props.input.wheel = -1.0
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 19 || result.scroll_y != 54 { return 3 }
-    props.anchor = result.anchor; props.cursor = result.cursor
-    props.scroll_y = result.scroll_y; props.input.wheel = 0.0
-    props.selecting = result.selecting
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 19 || result.scroll_y != 54 { return 3 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+        props.scroll_y = result.scroll_y; props.input.wheel = 0.0
+        props.selecting = result.selecting
+    }
     // Redrawing at the same pointer position must not move the anchor.
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 19 { return 4 }
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 19 { return 4 }
+    }
     TreePointerUpdate(session, PointerFrame.{60.0, 36.0, false, false, true})
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 19 || result.selecting { return 5 }
-    props.anchor = result.anchor; props.cursor = result.cursor
-    props.selecting = result.selecting
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 19 || result.selecting { return 5 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+        props.selecting = result.selecting
+    }
     // Once released, scrolling changes only the viewport, never the range.
     props.input.wheel = -1.0
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 19 || result.scroll_y != 108 { return 6 }
-    props.anchor = result.anchor; props.cursor = result.cursor
-    props.scroll_y = result.scroll_y; props.input.wheel = 0.0
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 19 || result.scroll_y != 108 { return 6 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+        props.scroll_y = result.scroll_y; props.input.wheel = 0.0
+    }
     TreePointerUpdate(session, PointerFrame.{31.0, 36.0, true, true, false})
-    result = Frame(session, props)
-    if result.anchor != 30 || result.cursor != 30 { return 7 }
-    props.anchor = result.anchor; props.cursor = result.cursor
+    {
+        result := Frame(session, props)
+        if result.anchor != 30 || result.cursor != 30 { return 7 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+    }
     TreePointerUpdate(session, PointerFrame.{31.0, 36.0, false, false, true})
-    result = Frame(session, props)
-    if result.anchor != 30 || result.cursor != 30 { return 8 }
-    // A wheel arriving during a press must preserve the press's original
-    // text position, then extend the held selection into the scrolled text.
-    props.anchor = result.anchor; props.cursor = result.cursor
+    {
+        result := Frame(session, props)
+        if result.anchor != 30 || result.cursor != 30 { return 8 }
+        // A wheel arriving during a press must preserve the press's original
+        // text position, then extend the held selection into the scrolled text.
+        props.anchor = result.anchor; props.cursor = result.cursor
+    }
     props.scroll_y = 0
     unused Frame(session, props)
     TreePointerUpdate(session, PointerFrame.{31.0, 36.0, true, true, false})
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 0 { return 9 }
-    props.anchor = result.anchor; props.cursor = result.cursor
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 0 { return 9 }
+        props.anchor = result.anchor; props.cursor = result.cursor
+    }
     props.input.wheel = -1.0
-    result = Frame(session, props)
-    if result.anchor != 0 || result.cursor != 15 || !result.selecting { return 10 }
+    {
+        result := Frame(session, props)
+        if result.anchor != 0 || result.cursor != 15 || !result.selecting { return 10 }
+    }
     TreePointerUpdate(session, PointerFrame.{0.0, 0.0, false, false, true})
     props.input = .{}; props.selecting = false; props.focused = true
     props.cursor = 0; props.anchor = 0; props.scroll_y = 54
     props.input.focus = true; props.manual_scroll = true
-    result = Frame(session, props)
-    if result.scroll_y != 54 { return 11 }
+    {
+        result := Frame(session, props)
+        if result.scroll_y != 54 { return 11 }
+    }
     // The default editor still reveals a newly focused caret.
     props.manual_scroll = false
-    result = Frame(session, props)
-    if result.scroll_y != 0 { return 12 }
+    {
+        result := Frame(session, props)
+        if result.scroll_y != 0 { return 12 }
+    }
     props.manual_scroll = true; props.input.focus = false; props.input.wheel = -1.0
-    result = Frame(session, props)
-    if result.scroll_y != 108 { return 13 }
+    {
+        result := Frame(session, props)
+        if result.scroll_y != 108 { return 13 }
+    }
     unused SessionClose(session)
     return PositionedCorrection()
 }

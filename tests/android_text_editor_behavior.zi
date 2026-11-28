@@ -62,25 +62,33 @@ main :: () -> s32 {
     Require(AndroidTextEditorUpdate(2, 2, "hello 水😀", 13, 13) &&
         !AndroidTextEditorUpdate(2, 1, "old", 3, 3) && !AndroidTextEditorUpdate(2, 2, "again", 5, 5), 2)
     AndroidTextInputBeginFrame(editor)
-    request := TextRequestTake(editor, node)
-    Require(request.pending && request.replace && request.value == "hello 水😀" && request.cursor == 13, 3)
+    {
+        request := TextRequestTake(editor, node)
+        Require(request.pending && request.replace && request.value == "hello 水😀" && request.cursor == 13, 3)
+    }
     // An IME correction in the middle retains its nonterminal byte selection,
     // including a subsequent selection-only update on the same target.
     Require(AndroidTextEditorUpdate(2, 3, "hello 水😀 rest", 9, 6), 8)
     AndroidTextInputBeginFrame(editor)
-    request = TextRequestTake(editor, node)
-    Require(request.pending && request.cursor == 9 && request.anchor == 6, 9)
+    {
+        request := TextRequestTake(editor, node)
+        Require(request.pending && request.cursor == 9 && request.anchor == 6, 9)
+    }
     Require(AndroidTextEditorUpdate(2, 4, "hello 水😀 rest", 6, 6), 10)
     AndroidTextInputBeginFrame(editor)
-    request = TextRequestTake(editor, node)
-    Require(request.pending && request.cursor == 6 && request.anchor == 6, 11)
+    {
+        request := TextRequestTake(editor, node)
+        Require(request.pending && request.cursor == 6 && request.anchor == 6, 11)
+    }
     // Replacing a focused field changes its identity: late edits from the
     // previous editor never reach the new field.
     node = EditorFrame(editor, 101, "saved draft")
     Require(!AndroidTextEditorUpdate(2, 3, "late", 4, 4) && AndroidTextEditorUpdate(3, 1, "new", 3, 3), 4)
     AndroidTextInputBeginFrame(editor)
-    request = TextRequestTake(editor, node)
-    Require(request.pending && request.value == "new", 5)
+    {
+        request := TextRequestTake(editor, node)
+        Require(request.pending && request.value == "new", 5)
+    }
     AndroidTextInputFrame(editor, false)
     Require(!AndroidTextEditorUpdate(3, 2, "after blur", 10, 10), 6)
     // An invalid snapshot is refused.
@@ -96,7 +104,7 @@ main :: () -> s32 {
     foreign := SessionOpen()
     Require(!AndroidTextEditorExternalTake(foreign, 901, copied[:]).pending &&
         !AndroidTextEditorExternalTake(editor, 900, copied[:]).pending, 13)
-    request = AndroidTextEditorExternalTake(editor, 901, copied[:])
+    request := AndroidTextEditorExternalTake(editor, 901, copied[:])
     Require(request.pending && request.value == "水😀" && request.cursor == 7 && request.anchor == 3, 14)
     // A subsequent callback cannot mutate the snapshot copied for the VM.
     Require(AndroidTextEditorUpdate(8, 2, "new", 3, 3) && request.value == "水😀", 15)

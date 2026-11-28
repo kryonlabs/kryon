@@ -10,7 +10,7 @@ import { Owned, Scoped } from "std/callable";
 import { Text, TextCopy } from "std/vec";
 
 interface CounterProps { session: Session; initial: s32; row: number; key: Types.Key; }
-function Counter(props: CounterProps, origin: Source_Code_Location = #caller_location): void {
+function Counter(props: CounterProps, origin: Source_Code_Location = nativeCallerLocation()): void {
     const body: Scoped<Component.Body> = (): void => {
         const view: Model.CounterView = Model.UseCounter(props.session, props.initial);
         Model.ObserveCounter(view, origin);
@@ -32,7 +32,7 @@ function KeyedScreen(session: Session, reverse: boolean, count: s32, duplicate: 
         <Counter session={session} initial={s32(key) * s32(10)} row={number(index)} key={{specified: true, value: key}}/>;
     }
 }
-function CounterGroup(props: CounterProps, origin: Source_Code_Location = #caller_location): void {
+function CounterGroup(props: CounterProps, origin: Source_Code_Location = nativeCallerLocation()): void {
     const body: Scoped<Component.Body> = (): void => {
         <Counter session={props.session} initial={props.initial} row={props.row} key={{specified: false, value: u64(0)}}/>;
     };

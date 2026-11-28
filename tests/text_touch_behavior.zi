@@ -89,44 +89,58 @@ main :: () -> s32 {
     unused Area()
     now = 1600
     Pointer(28.0, 24.0, true, false, false)
-    result := Area()
-    if result.anchor != 0 || result.cursor != 5 || flags != 11 || menu_x != 61.0 || menu_y != 55.0 {
-        return 3
+    {
+        result := Area()
+        if result.anchor != 0 || result.cursor != 5 || flags != 11 || menu_x != 61.0 || menu_y != 55.0 {
+            return 3
+        }
     }
     Pointer(29.0, 24.0, true, false, false)
-    result = Area()
-    if result.anchor != 0 || result.cursor != 5 {
-        return 13
+    {
+        result := Area()
+        if result.anchor != 0 || result.cursor != 5 {
+            return 13
+        }
     }
     Pointer(28.0, 24.0, false, false, true)
-    result = Area()
-    if result.anchor != 0 || result.cursor != 5 {
-        return 4
+    {
+        result := Area()
+        if result.anchor != 0 || result.cursor != 5 {
+            return 4
+        }
     }
     command = TEXT_MENU_COPY
     unused Area()
-    result = Area()
-    if !result.clipboard_write || SystemClipboardText(clipboard[:]) != "hello" {
-        return 5
+    {
+        result := Area()
+        if !result.clipboard_write || SystemClipboardText(clipboard[:]) != "hello" {
+            return 5
+        }
     }
     // The endpoint handle extends the existing selection, keeping its anchor.
     Pointer(55.0, 32.0, true, true, false)
-    result = Area()
-    if result.anchor != 0 || result.cursor != 5 {
-        return 6
+    {
+        result := Area()
+        if result.anchor != 0 || result.cursor != 5 {
+            return 6
+        }
     }
     Pointer(132.0, 24.0, true, false, false)
     unused Area()
     Pointer(132.0, 24.0, false, false, true)
-    result = Area()
-    if result.anchor != 0 || result.cursor != 16 {
-        return 7
+    {
+        result := Area()
+        if result.anchor != 0 || result.cursor != 16 {
+            return 7
+        }
     }
     unused SystemClipboardSet("fresh 水😀")
-    result = Area(false, false, true)
-    if !result.edit.changed || result.edit.start != 0 || result.edit.end != 16 ||
-    result.edit.replacement != "fresh 水😀" {
-        return 8
+    {
+        result := Area(false, false, true)
+        if !result.edit.changed || result.edit.start != 0 || result.edit.end != 16 ||
+        result.edit.replacement != "fresh 水😀" {
+            return 8
+        }
     }
     // An empty selection still offers paste after a hold; disabled text never does.
     flags = 0

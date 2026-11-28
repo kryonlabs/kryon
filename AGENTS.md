@@ -27,8 +27,10 @@ package, and the compiler never recognizes Kryon widget names.
   aliases, fallback runtimes, or removed KIR, `.kry` or `.krb` paths; a missing
   general capability is implemented in Ziran first, never as a Kryon compiler
   special case.
-- One widget concept has one public implementation (`Text.Draw(Text.Props)`,
-  `Image.Draw(Image.Props)`); no parallel wrappers or raw texture draw APIs.
+- One widget concept has one native implementation. Applications compose its
+  typed `kryon/tsx/*` component; native widget composition stays package-private.
+  Native types, measurement, policy and custom drawing retain their checked
+  exports. Do not add parallel widget implementations or raw texture draw APIs.
   Nothing is imported by default: a program carries only what it imports,
   and optional parts load at import or first use through small slot modules
   (`frame_driver`, `image_lookup`, `text_editing`, `scroll_sampling`), never

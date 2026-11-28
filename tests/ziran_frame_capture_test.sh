@@ -17,9 +17,9 @@ trap 'rm -rf "$output"' EXIT HUP INT TERM
     "$output/ir/frame_replay.zir"
 cmp "$output/source.zx" "$output/saved.zx"
 
-"$repo/tools/frame-replay.sh" "$output/source.zx" frame_replay \
+"$repo/tools/frame-replay.sh" "$output/source.zx" \
     "$repo/tests/fixtures/frame_replay.trace" "$output/source.json"
-"$repo/tools/frame-replay.sh" "$output/saved.zx" frame_replay \
+"$repo/tools/frame-replay.sh" "$output/saved.zx" \
     "$repo/tests/fixtures/frame_replay.trace" "$output/saved.json"
 cmp "$output/source.json" "$output/saved.json"
 

@@ -76,8 +76,10 @@ InputCase :: () -> s32 {
     props.anchor = 4
     viewport := Rectangle.{0.0, 0.0, 300.0, 160.0}
     if BeginFrame(session, benchmark_frame, viewport) != cast(FrameStatus)FrameOk { return 1 }
-    first := TextField.Draw(session, props)
-    if EndFrame(session) != cast(FrameStatus)FrameOk || first.edit.changed { return 2 }
+    {
+        first := TextField.Draw(session, props)
+        if EndFrame(session) != cast(FrameStatus)FrameOk || first.edit.changed { return 2 }
+    }
     unused TreePointerUpdate(session, PointerFrame.{200.0, 40.0, true, true, false})
     unused TreePointerUpdate(session, PointerFrame.{200.0, 40.0, false, false, true})
     props.input.text = "Z"

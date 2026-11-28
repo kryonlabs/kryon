@@ -94,12 +94,14 @@ CheckMixedOwnership :: (session: Session) -> bool {
     for index: 0..7 { label[index] = 88 }
     path[0] = 88
     path[PAINT_TEXT_CAPACITY - 1] = 88
-    retained := PendingPaintAt(session, 0)
-    if retained.value != "12345678" || retained.asset_path.count != PAINT_TEXT_CAPACITY ||
-        retained.asset_path[0] != 65 || retained.asset_path[PAINT_TEXT_CAPACITY - 1] != 90 ||
-        !retained.owns_text || !retained.owns_asset ||
-        (retained.text_block == retained.asset_block && retained.text_start == retained.asset_start) ||
-        retained.bounds.width != 3.0 || retained.color.a != 4 { return false }
+    {
+        retained := PendingPaintAt(session, 0)
+        if retained.value != "12345678" || retained.asset_path.count != PAINT_TEXT_CAPACITY ||
+            retained.asset_path[0] != 65 || retained.asset_path[PAINT_TEXT_CAPACITY - 1] != 90 ||
+            !retained.owns_text || !retained.owns_asset ||
+            (retained.text_block == retained.asset_block && retained.text_start == retained.asset_start) ||
+            retained.bounds.width != 3.0 || retained.color.a != 4 { return false }
+    }
     blocks := pending_text[session.slot].count
     empty: QueuedPaint
     empty.data.node = -1

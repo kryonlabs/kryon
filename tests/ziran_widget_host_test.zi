@@ -301,9 +301,11 @@ main :: () -> s32 {
             .bounds = Rectangle.{0.0, 0.0, 200.0, 20.0}, .links = link_ranges[:]}, *link_codec)
     link_arguments[2] = HostValue.{.kind = cast(s32)HostReal, .type_name = HostTextData("float32"), .real = 2.0}
     link_arguments[3] = HostValue.{.kind = cast(s32)HostReal, .type_name = HostTextData("float32"), .real = 90.0}
-    linked_props := WidgetHostTextProps(link_arguments[1])
-    if linked_props.links.count != 1 || linked_props.links[0].start != 0 || linked_props.links[0].end != 6 {
-        return 91
+    {
+        linked_props := WidgetHostTextProps(link_arguments[1])
+        if linked_props.links.count != 1 || linked_props.links[0].start != 0 || linked_props.links[0].end != 6 {
+            return 91
+        }
     }
     if Call("text", "TextLinkAtHostedHost", link_arguments[:], *result) != 1 ||
     result.integer != -1 || TextFromCString(result.type_name) != "s32" {
@@ -317,8 +319,10 @@ main :: () -> s32 {
     // Guest fonts stay within the same asset boundary as their pictures.
     font_codec: WidgetTextPropsCodec
     encoded_font := WidgetEncodeTextProps(Text.Props.{.typeface = "/private/font.ttf", .line_gap = 11}, *font_codec)
-    refused_font := WidgetHostTextProps(encoded_font)
-    if refused_font.typeface != "" || refused_font.line_gap != 11 { return 94 }
+    {
+        refused_font := WidgetHostTextProps(encoded_font)
+        if refused_font.typeface != "" || refused_font.line_gap != 11 { return 94 }
+    }
     encoded_font = WidgetEncodeTextProps(Text.Props.{.typeface = "ui"}, *font_codec)
     if WidgetHostTextProps(encoded_font).typeface != "ui" { return 95 }
     encoded_font = WidgetEncodeTextProps(Text.Props.{.typeface = "assets/forbidden.ttf"}, *font_codec)
@@ -389,11 +393,13 @@ main :: () -> s32 {
     if Call("image", "ImageHostedHost", arguments[:2], *result) != 1 {
         return 40
     }
-    queued := PendingPaintAt(session, PendingPaintCount(session) - 1)
-    if PendingPaintCount(session) != before + 1 || queued.mesh_columns != 2 ||
-    queued.mesh_rows != 2 || queued.mesh_points.count != 4 ||
-    queued.mesh_points[3].x != 30.0 || queued.mesh_points[3].y != 55.0 {
-        return 41
+    {
+        queued := PendingPaintAt(session, PendingPaintCount(session) - 1)
+        if PendingPaintCount(session) != before + 1 || queued.mesh_columns != 2 ||
+        queued.mesh_rows != 2 || queued.mesh_points.count != 4 ||
+        queued.mesh_points[3].x != 30.0 || queued.mesh_points[3].y != 55.0 {
+            return 41
+        }
     }
     arguments[1] = WidgetEncodeImageProps(Image.Props.{.asset_path = "private/key.png"}, *image_codec)
     if Call("image", "ImageHostedHost", arguments[:2], *result) != 0 {
@@ -765,8 +771,10 @@ main :: () -> s32 {
     arguments[1] = WidgetEncodeImageProps(slow, *image_codec)
     if Call("image", "ImageHostedHost", arguments[:2], *result) != 1 ||
     !PaintHasAsset(session, "assets/photo-small.png") || PaintHasAsset(session, "assets/slow.png") { return 118 }
-    queued = PendingPaintAt(session, PendingPaintCount(session) - 1)
-    if queued.source.width != 10.0 || queued.source.height != 10.0 { return 119 }
+    {
+        queued := PendingPaintAt(session, PendingPaintCount(session) - 1)
+        if queued.source.width != 10.0 || queued.source.height != 10.0 { return 119 }
+    }
     // A ready picture shows itself; its preview is not even asked for.
     ready := slow
     ready.asset_path = "assets/photo.png"
@@ -798,9 +806,11 @@ main :: () -> s32 {
     arguments[1] = WidgetEncodeImageProps(piece, *image_codec)
     if HostedShowing(session, piece) != cast(s64)Image.ImageShowing.ImageShowingPreview ||
     Call("image", "ImageHostedHost", arguments[:2], *result) != 1 { return 126 }
-    queued = PendingPaintAt(session, PendingPaintCount(session) - 1)
-    if queued.asset_path != "assets/photo-small.png" || queued.source.x != 5.0 || queued.source.y != 0.0 ||
-    queued.source.width != 5.0 || queued.source.height != 10.0 { return 127 }
+    {
+        queued := PendingPaintAt(session, PendingPaintCount(session) - 1)
+        if queued.asset_path != "assets/photo-small.png" || queued.source.x != 5.0 || queued.source.y != 0.0 ||
+        queued.source.width != 5.0 || queued.source.height != 10.0 { return 127 }
+    }
     // A preview passes the asset policy: one the bundle may not draw is
     // refused with its picture, and asking says only unavailable.
     secret := slow

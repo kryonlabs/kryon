@@ -6,7 +6,7 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 work="$repo/build/scratch/cairo-mesh"
 mkdir -p "$work/fixtures"
 unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS SESSION_MANAGER
-export YUE_DESKTOP_RECOVERY=0
+export HARMONY_DESKTOP_RECOVERY=0 YUE_DESKTOP_RECOVERY=0
 python3 - "$work/fixtures" <<'PY'
 from pathlib import Path
 from PIL import Image
@@ -25,14 +25,11 @@ source="$repo/tests/cairo_mesh_test.zi"
 for form in source saved; do
     input=$source; root=$repo/tests
     if test "$form" = saved; then input=$work/ir/cairo_mesh_test.zir; root=$work/ir; fi
-    for target in c; do
-        output=$work/$target-$form
-        "$ziran" build --project --root "$root" \
-            --target="$target" --no-main -o "$output" "$input"
-        suffix=c; header=h; compiler=${CC:-cc}; standard=c11
-        printf '#include "cairo_mesh_test.%s"\nint main(int argc, char **argv) { return cairo_mesh_test_main(argc, (uint8_t **)argv); }\n' "$header" > "$output/entry.$suffix"
-        "$compiler" -std="$standard" -O2 -I"$ziran_root/include" -I"$output" \
-            "$output"/*."$suffix" $libs -o "$output/test"
-        timeout 3s "$output/test" "$work/fixtures"
-    done
+    output=$work/c-$form
+    rm -f "$output/entry.c"
+    "$ziran" build --project --root "$root" --target=c \
+        --entry cairo_mesh_test:main --prune-stale -o "$output" "$input"
+    "${CC:-cc}" -std=c11 -O2 -I"$ziran_root/include" -I"$output" \
+        "$output"/*.c $libs -o "$output/test"
+    timeout 3s "$output/test" "$work/fixtures"
 done
