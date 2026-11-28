@@ -1,7 +1,8 @@
 # Open Kryon work
 
-One line per open item: what, where in the code, how to check. Everything not
-listed here is finished behavior documented in docs/.
+One line per open item: what, where in the code, how to check. The complete
+breaking TSX migration is tracked separately in [its active matrix](tsx-migration.md);
+absence from this list does not establish migration or platform coverage.
 
 - Widgets that accept optional pictures without importing `kryon/image` (textarea image blocks, dropdown option images, avatar, badge, carousel) still pull the picture chain into every app that draws them: `src/ui/textarea`, `src/ui/dropdown`, `src/ui/avatar`, `src/ui/badge`, `src/ui/carousel`; move the lookup behind `image_lookup` as `button` does, then rebuild such an example and confirm no image-decoder modules are generated.
 - The shared desktop ZX player cannot watch hosted-app releases yet: `src/backend/desktop_zx.zi` answers unavailable; extend the provider and cover it with `make zx-hosted-test`.
@@ -17,11 +18,10 @@ listed here is finished behavior documented in docs/.
 - Update CSS and Harmony to the exact single Kryon identity through package commands and verify the native stylesheet milestone (downstream repos; the Kryon side, the hosted StyleData codec with width/height, landed in c7286549).
 
 - The `tree_draw` export in ziran.toml is a second name for `kryon/Frame`; remove it once kryonlabs/explorer (src/taiji_host.zi:15, tests/split_test.zi:12, tests/host_test.zi:5) and the other downstream importers (Breeze, Photos, Jungle and Entity tests) import `kryon/Frame`.
-- `python3 tests/site_browser_test.py` times out selecting the Toggle example by keyboard: the picker lands on scene 54, so the test's `navigation_scenes` order no longer matches the picker's; make the test read the picker's order or select by label.
 - Native-artifact fixture projects rebuild from the live Kryon override on every run (`tests/toolchain.py` `fixture_identity`); keep that while the tests examine this checkout, and pin them to the pushed commit when they no longer do.
 - `ziran pkg artifact` requests such as `image-preview-test` refuse publication when a live package override is edited while the provider runs, including the local Ziran checkout during compiler work. Run those tests against the pinned toolchain or a quiet checkout; the provider's graph key deliberately covers every override.
 - Intrinsic flex-basis keywords (`min-content`, `max-content`, `fit-content`) stay browser-only: `src/ui/layout_behavior.zi` has no content-size measurement for flex items, and a sheet using them is refused with a diagnostic; add item content measurement before accepting them.
 - A frame whose sheet carries late structural facts (`:last-child` family) makes the desktop host draw the app twice — a probe frame that commits the tree, then the presented frame (`src/ui/style_tree.zi`, `src/ui/style_sheet.zi`); measure the cost and fold the probe into the normal commit path.
 - Sibling chains (`.a + .b + .c`) and an ancestor together with a sibling combinator (`.card .a + .b`) are refused by design (`packages/css/src/parser/selectors.zi`); the parser's diagnostic names the rule, so only extend the grammar if a real sheet needs them.
-- Gallery scene files under `examples/gallery/src/scenes.zi` keep their `GalleryBounds` design-space mapping (about 60 examples) so catalog ZXs and previews stay 480x320; the live shell, template and ordinary page content use canonical `Layout` containers, so migrate a scene only when it must respond to the real viewport.
+- Shared TSX example scenes keep their design-space mapping so catalogue ZXs and previews stay 480x320; the native `examples/gallery/src/scenes.zi` retains registry/state/input helpers. The live shell, templates and ordinary page content use canonical layout containers. Add responsive scene layouts where a real viewport requires them, retaining visual and input acceptance.
 - `tests/ziran_app_files_test.sh` passes only as root: ziran std's `DirectoryExists` opens read-denied parents instead of statting them, so `AppPrivateDirectory` refuses a mode-311 parent for non-root users (`src/backend/app_files.zi`, ziran `std/file_linux.zi`); make `DirectoryExists` stat or teach `AppPrivateDirectory` to tolerate traversal-only parents, then check with `sh tests/ziran_app_files_test.sh` as a normal user.

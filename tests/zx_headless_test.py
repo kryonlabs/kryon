@@ -48,8 +48,9 @@ subprocess.run([env.get('CC', 'cc'), '-O2', '-Wno-main', '-ffunction-sections', 
                 *map(str, sorted(generated.glob('*.c'))), str(runtime), '-lm', '-lz', '-lpthread',
                 *([] if sys.platform == 'darwin' else ['-ldl']), '-o', str(program)],
                env=env, check=True, timeout=180)
-result = subprocess.run([str(program), str(bundle), 'interaction'], env=env, check=True,
+result = subprocess.run([str(program), str(bundle), 'interaction'], env=env,
                         capture_output=True, text=True, timeout=60)
+assert result.returncode == 0, (result.returncode, result.stdout, result.stderr)
 assert 'zx interaction passed' in result.stdout, result.stdout + result.stderr
 print(result.stdout, end='')
 # Exercise the actual VM/native-editor exchange through source and saved IR.

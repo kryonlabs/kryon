@@ -39,6 +39,12 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Select the verified native TSX compiler for project defaults and all starters.
+  Migrate watch and widget-interaction application fixtures to actual TSX and
+  update the cheat sheet to matching published packages. Keep Markdown workspace
+  views scoped to their uses, browser pixel inspection valid across reloads,
+  and display-free fixture palette/background handling consistent with frames.
+
 - Bind frame-replay input to the bundle's checked entry module and remove the
   redundant module-name argument. Keep native fixture text and paint views
   within their valid frame or request scope under the ownership checker.

@@ -5,6 +5,7 @@ import { Button } from "kryon/tsx/button";
 import { Image } from "kryon/tsx/image";
 import { Text } from "kryon/tsx/text";
 import { WindowQuit } from "kryon/window";
+import { InstallDefaultTheme } from "kryon/theme";
 
 let clicks: s32 = s32(0);
 let frames: s32 = s32(0);
@@ -31,4 +32,7 @@ function Frame(frame: App.Frame): void {
     }
 }
 
-export function main(): s32 { return App.Run({title: "app"}, Frame); }
+export function main(): s32 {
+    InstallDefaultTheme(false);
+    return App.Run({title: "app"}, Frame);
+}

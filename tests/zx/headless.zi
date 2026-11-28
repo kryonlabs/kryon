@@ -24,6 +24,18 @@ frames: s32;
 failed: s32;
 interactive: bool;
 original: u64;
+background: u32 = 0x101010;
+
+Platform :: (context: *void, module: *u8, function: *u8,
+    args: *HostValue, count: s32, result: *HostValue) -> s32 {
+    if Names.ModuleName(TextFromCString(module), "frames_zx") &&
+    TextFromCString(function) == "BundleFrameBackgroundHost" {
+        background = cast(u32)(args[0].bits >> 8)
+        if PixmapBeginInto(background, 960, 600, pixels[:], true) { return 1 }
+        return 0
+    }
+    return FixturePlatform(context, module, function, args, count, result)
+}
 
 CloseImages :: () {
     for image: images { Release(cast(*u8)image.pixels) }
@@ -84,7 +96,7 @@ Wait :: (context: *void, input: *Player.Input) -> bool {
     input.width = 960; input.height = 600
     if step == 1 {
         ink: s32
-        for pixel: pixels { if (pixel & cast(u32)0xffffff) != cast(u32)0x101010 { ink += 1 } }
+        for pixel: pixels { if (pixel & cast(u32)0xffffff) != background { ink += 1 } }
         if ink < 20 { failed = 5; input.closed = true; return false }
         if !interactive { input.closed = true; return false }
         if pixels[130 * 960 + 550] != cast(u32)0xffe61e28 { failed = 6; input.closed = true; return false }
@@ -99,7 +111,7 @@ Wait :: (context: *void, input: *Player.Input) -> bool {
         input.closed = true
         return false
     }
-    PixmapBeginInto(cast(u32)0x101010, 960, 600, pixels[:], true)
+    PixmapBeginInto(background, 960, 600, pixels[:], true)
     return true
 }
 
@@ -115,7 +127,7 @@ main :: (argc: s32, argv: **u8) -> s32 {
         Player.PlayerClose(*player)
         CloseImages()
     }
-    if !Player.PlayerLoad(*player, BytesFromPointer(descriptor.data, cast(u64)data.count), FixturePlatform, null) ||
+    if !Player.PlayerLoad(*player, BytesFromPointer(descriptor.data, cast(u64)data.count), Platform, null) ||
     !LoadImages(player.bundle) || !Player.PlayerStart(*player) { return 3 }
     interactive = argc > 2
     if !Player.PlayerUseWait(*player, Wait, cast(*void)(*player)) { return 4 }

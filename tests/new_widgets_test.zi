@@ -22,19 +22,18 @@ Expect :: (ok: bool, what: string) {
 Manifest :: #string TOML
 [package]
 name = "widgets"
-entry = "src/app.zi"
+entry = "src/app.tsx"
 module_roots = ["src"]
-bridge_modules = ["app"]
 links = ["X11"]
 tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "6edbcebbf7907e1a2e3032ba21a31247ff9afcf3"
+ref = "ef3f600d0434282b0d994a46a171042362e6c4fc"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "cdf23986a0434cfb01513ecca4763b0477d01a7e"
+ref = "6dd57498151ea2d0cb08db5f835aa2593aaef7e7"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -43,52 +42,52 @@ default_profile = "desktop"
 backend = "desktop"
 TOML;
 
-App :: #string ZI
-App :: #import "kryon/app";
-Chip :: #import "kryon/chip";
-Layout :: #import "kryon/layout";
-ListItem :: #import "kryon/list_item";
-Skeleton :: #import "kryon/skeleton";
-Text :: #import "kryon/text";
-#import "kryon/geometry"
-#import "kryon/session"
-#import "kryon/tree"
+App :: #string TSX
+import * as App from "kryon/app";
+import { Session } from "kryon/session";
+import { ListTrailing } from "kryon/list_item";
+import { SkeletonShape } from "kryon/skeleton";
+import { Chip } from "kryon/tsx/chip";
+import { Column } from "kryon/tsx/layout";
+import { ListItem } from "kryon/tsx/list_item";
+import { Skeleton } from "kryon/tsx/skeleton";
+import { Text } from "kryon/tsx/text";
 
-design: bool;
-dismissed: bool;
-opened: bool;
-wifi: bool;
+let design: boolean = false;
+let dismissed: boolean = false;
+let opened: boolean = false;
+let wifi: boolean = false;
 
-Frame :: (frame: App.Frame) {
-    session := Session.{.slot = frame.slot, .epoch = frame.epoch}
-    viewport := frame.viewport
-    column := Layout.Draw(session, Layout.Props.{.bounds = viewport, .gap = 8, .gap_override = true,
-        .padding = 16, .padding_override = true})
-    if !column.opened { return }
-    chip := Chip.Draw(session, Chip.Props.{.label = "Design", .selectable = true, .selected = design})
-    if chip.changed { design = chip.selected }
-    if !dismissed {
-        if Chip.Draw(session, Chip.Props.{.label = "Draft", .dismissible = true}).dismissed { dismissed = true }
+function Controls(session: Session): void {
+    const chip = Chip({session: session, props: {label: "Design", selectable: true, selected: design}});
+    if (chip.changed) { design = chip.selected; }
+    if (!dismissed) {
+        if (Chip({session: session, props: {label: "Draft", dismissible: true}}).dismissed) { dismissed = true; }
     }
-    row := ListItem.Draw(session, ListItem.Props.{.title = "Profile", .subtitle = "Edit your details",
-        .leading_name = "Ada Lovelace", .trailing = .ListTrailingChevron})
-    if row.clicked { opened = true }
-    wifi_row := ListItem.Draw(session, ListItem.Props.{.title = "Wi-Fi", .trailing = .ListTrailingSwitch, .switch_on = wifi})
-    if wifi_row.switch_changed { wifi = wifi_row.switch_on }
-    unused ListItem.Draw(session, ListItem.Props.{.title = "Inbox", .trailing = .ListTrailingBadge, .trailing_text = "3"})
-    Skeleton.Draw(session, Skeleton.Props.{.shape = .SkeletonLine})
-    Skeleton.Draw(session, Skeleton.Props.{.shape = .SkeletonCircle})
-    Skeleton.Draw(session, Skeleton.Props.{.shape = .SkeletonBlock, .now = 0.75})
-    state := ifx design then "Design on" else "Design off"
-    Text.Draw(session, Text.Props.{.bounds = .{height = 24}, .text = state})
-    Text.Draw(session, Text.Props.{.bounds = .{height = 24}, .text = ifx dismissed then "Dismissed" else "Kept"})
-    Text.Draw(session, Text.Props.{.bounds = .{height = 24}, .text = ifx opened then "Profile opened" else "Closed"})
-    Text.Draw(session, Text.Props.{.bounds = .{height = 24}, .text = ifx wifi then "Wi-Fi on" else "Wi-Fi off"})
-    unused End(session)
+    const row = ListItem({session: session, props: {title: "Profile", subtitle: "Edit your details",
+        leading_name: "Ada Lovelace", trailing: ListTrailing.ListTrailingChevron}});
+    if (row.clicked) { opened = true; }
+    const wifiRow = ListItem({session: session, props: {title: "Wi-Fi", trailing: ListTrailing.ListTrailingSwitch,
+        switch_on: wifi}});
+    if (wifiRow.switch_changed) { wifi = wifiRow.switch_on; }
+    <ListItem session={session} props={{title: "Inbox", trailing: ListTrailing.ListTrailingBadge, trailing_text: "3"}}/>;
+    <Skeleton session={session} props={{shape: SkeletonShape.SkeletonLine}}/>;
+    <Skeleton session={session} props={{shape: SkeletonShape.SkeletonCircle}}/>;
+    <Skeleton session={session} props={{shape: SkeletonShape.SkeletonBlock, now: 0.75}}/>;
+    <Text session={session} props={{bounds: {height: 24}, text: design ? "Design on" : "Design off"}}/>;
+    <Text session={session} props={{bounds: {height: 24}, text: dismissed ? "Dismissed" : "Kept"}}/>;
+    <Text session={session} props={{bounds: {height: 24}, text: opened ? "Profile opened" : "Closed"}}/>;
+    <Text session={session} props={{bounds: {height: 24}, text: wifi ? "Wi-Fi on" : "Wi-Fi off"}}/>;
 }
 
-main :: () -> s32 { return App.Run(App.Window.{.title = "widgets"}, Frame) }
-ZI;
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    <Column session={session} props={{bounds: frame.viewport, gap: s32(8), gap_override: true,
+        padding: s32(16), padding_override: true}}>{Controls(session)}</Column>;
+}
+
+export function main(): s32 { return App.Run({title: "widgets"}, Frame); }
+TSX;
 
 Run :: (arguments: []string, directory: string, environment: []string, log: string) -> bool {
     options: ProcessOptions = .{.arguments = arguments, .directory = directory,
@@ -116,7 +115,7 @@ main :: () -> s32 {
     if !CreateDirectories(JoinPath(project, "src")) ||
         !WriteEntireFile(JoinPath(project, "ziran.toml"), Manifest) ||
         !WriteEntireFile(JoinPath(project, "ziran.local.toml"), BuilderFinish(overrides)) ||
-        !WriteEntireFile(JoinPath(project, "src/app.zi"), App) {
+        !WriteEntireFile(JoinPath(project, "src/app.tsx"), App) {
         print("new widgets: FAIL cannot write the project\n")
         return 1
     }
