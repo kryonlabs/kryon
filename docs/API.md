@@ -37,13 +37,17 @@ and swipe actions are available from `kryon/onboarding_checklist_task` and
 
 With `KRYON_HOSTED_UI`, the same named widget packages expose their hosted
 contracts. Retained-only components such as Page and Toast require a local
-tree. Hosted `kryon/menu` keeps the menu's props, types and state; its menu
-bar `Draw` comes only with a local tree. Pointer and keyboard sampling remain
-separate imports.
+tree. Native packages supply checked props, types and state; widget drawing
+operations stay package-private. Pointer and keyboard sampling remain separate
+imports.
 
 Hosted modules may import `kryon/app` for its checked `Frame`, `Window` and
 `Draw` types. `Show` and `Run` belong to standalone application entries; a
 hosted component uses its owner's window and event loop.
+
+Native hosts import frame operations from `kryon/Frame`. The former
+`kryon/tree_draw` import is removed. Application screens compose the typed TSX
+components; native frame operations serve hosts and custom drawing.
 
 Rendering hosts that retain pixels can call `CommitFrameDamaged(session)` to
 commit the tree and compare paint while leaving changed commands queued. An
@@ -65,7 +69,8 @@ retained controls from it while input continues using the committed tree.
 | --- | --- |
 | `tsx/text`, `tsx/button`, `tsx/layout`, ... | Typed application component values backed by the native widget implementations |
 | `app` | `Window`, `Show`, `Run`, and the `Frame`/`Draw` frame types for a small executable application |
-| `text`, `button`, `image`, `page`, ... | One named package per widget, with `Props`, `Draw`, and widget-specific results |
+| `text`, `button`, `image`, `page`, ... | Native props, state, measurement and widget-specific result types; widget drawing stays package-private |
+| `Frame` | Native frame lifecycle and retained damage operations for hosts and custom drawing |
 | `semantic` | Semantic kinds for document-oriented applications |
 | `PageRoute` | Browser route path, hash, and history (`GetRoutePath`, `PushRoute`, `GetRouteOrigin`, ...) for Canvas profiles |
 | `geometry`, `drawing_props`, `session`, `tree`, `surface`, `paint_queue`, `style`, `style_sheet`, `control_props`, `font_metrics`, `scroll`, `semantic`, `tree_input`, `widget_kind` | Building blocks for widget packages |

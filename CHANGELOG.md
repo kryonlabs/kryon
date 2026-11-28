@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Remove the duplicate `kryon/tree_draw` import. Native hosts and custom drawing
+  use `kryon/Frame`; application composition uses typed TSX components.
 - Fetch the website's exact locked compiler from its declared repository and
   publish mixed TSX, TypeScript and Ziran example sources on both CI hosts.
 - Let custom native GPU loops compose TSX over their own fully repainted scene
