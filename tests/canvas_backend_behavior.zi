@@ -24,6 +24,7 @@
 #import "control_props"
 #import "font_metrics"
 Fonts :: #import "page_font";
+#import, file "scene_gpu_canvas_check.zi";
 using FontStyle;
 
 scheduled_frames: s32;
@@ -287,6 +288,7 @@ main :: () -> s32 {
     CopyCString("Canvas Zi runtime", title[:])
     InitWindow(160, 120, *title[0])
     if !IsWindowReady() || GetScreenWidth() != 160 { return 1 }
+    if !TestManagedCanvasImages() { return 50 }
     if !TestCanvasTypography() { return 49 }
     if !TestExternalFramePacing() { return 31 }
     if !TestSpriteState(false) || !TestSpriteState(true) { CanvasTestFail(46) }

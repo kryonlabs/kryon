@@ -22,6 +22,7 @@ PageTexture :: struct {
     target: bool
     filter: s32
     revision: u64
+    generation: u64
     // GPU textures have fixed dimensions once created.
     width: s32
     height: s32
@@ -51,6 +52,7 @@ PageTextureRegister :: (texture: s32, framebuffer: s32, target: bool,
         if page_textures[slot].id == 0 {
             page_textures[slot] = PageTexture.{.id = id, .texture = texture,
                 .framebuffer = framebuffer, .target = target, .revision = 1,
+                .generation = PageGpuTextureGeneration(),
                 .width = width, .height = height}
             return id
         }
@@ -140,6 +142,24 @@ PageTextureReplaceRgba :: (id: s32, pixels: *u8, width: s32, height: s32) -> boo
         page_textures[slot].revision += 1
     }
     return ok
+}
+
+// A retained GPU image keeps its identity while its backing canvas changes.
+PageTextureReplaceBitmap :: (id: s32, bitmap: s32, width: s32, height: s32) -> bool {
+    slot := PageTextureFind(id)
+    if slot < 0 || bitmap == 0 || page_textures[slot].target ||
+    page_textures[slot].width != width || page_textures[slot].height != height { return false }
+    PageFlushPaint()
+    if page_textures[slot].generation != PageGpuTextureGeneration() {
+        replacement := PageGpuTextureFromBitmap(bitmap)
+        if replacement == 0 { return false }
+        PageGpuTextureFree(page_textures[slot].texture)
+        page_textures[slot].texture = replacement
+        page_textures[slot].generation = PageGpuTextureGeneration()
+        page_textures[slot].filter = 0
+    } else if !PageGpuTextureReplaceBitmap(page_textures[slot].texture, bitmap) { return false }
+    page_textures[slot].revision += 1
+    return true
 }
 
 PageTextureFree :: (id: s32) {

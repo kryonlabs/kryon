@@ -11,11 +11,11 @@
 #import "drawing_props"
 #if OS != .WEB || #defined(KRYON_WEBGL2) {
     G :: #import "scene_gpu_gl";
+    Bitmaps :: #import "bitmap_store";
+    #import "session"
     #if OS != .WEB {
         Shared :: #import "scene_gpu_shared";
         NativeImages :: #import "bitmap_gpu_store";
-        Bitmaps :: #import "bitmap_store";
-        #import "session"
         PaintGpu :: #import "pixmap_gpu";
     }
     #if OS == .ANDROID {
@@ -440,7 +440,6 @@ SceneGpuRender :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,image
  return frame
 }
 
-#if OS != .WEB {
 // Channel transforms use integer percentages of straight RGBA bytes before
 // premultiplication, so a translucent preview retains the CPU image's colors.
 SceneGpuImageTone :: struct {
@@ -450,9 +449,14 @@ SceneGpuImageTone :: struct {
 SceneGpuImageFrame :: struct { frame: SceneGpuFrame; image: Texture2D }
 
 SceneGpuImageAvailable :: () -> bool {
- return PaintGpu.pixmap_gpu_active && PaintGpu.pixmap_gpu_native_images && Shared.Current()
+ #if OS == .WEB {
+  return Presenter.page_gpu_gl != 0 && !Presenter.page_gpu_lost
+ } else {
+  return PaintGpu.pixmap_gpu_active && PaintGpu.pixmap_gpu_native_images && Shared.Current()
+ }
 }
 
+#if OS != .WEB {
 // Publishes a bounded session-owned Image without CPU pixel allocation,
 // readback, conversion, memcpy or texture upload. Reuses the image's storage.
 SceneGpuRenderImage :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,
@@ -485,6 +489,7 @@ SceneGpuRenderImage :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,
   G.UseProgram(gpu.image_program)
   G.ActiveTexture(0x84c0);G.BindTexture(0x0de1,gpu.resolved)
   G.Uniform1i(G.Location(gpu.image_program,"source"),0)
+  G.Uniform1i(G.Location(gpu.image_program,"flip_rows"),1)
   scale:=tone.scale_percent;offset:=tone.offset
   G.Uniform4f(G.Location(gpu.image_program,"scale_percent"),cast(float32)scale.r,cast(float32)scale.g,cast(float32)scale.b,cast(float32)scale.a)
   G.Uniform4f(G.Location(gpu.image_program,"offset"),cast(float32)offset.r,cast(float32)offset.g,cast(float32)offset.b,cast(float32)offset.a)
@@ -593,10 +598,12 @@ precision highp int;
 uniform highp sampler2D source;
 uniform vec4 scale_percent;
 uniform vec4 offset;
+uniform bool flip_rows;
 out vec4 outputColor;
 void main(){
  ivec2 size=textureSize(source,0);
- ivec2 pixel=ivec2(int(gl_FragCoord.x),size.y-1-int(gl_FragCoord.y));
+ ivec2 pixel=ivec2(gl_FragCoord.xy);
+ if(flip_rows)pixel.y=size.y-1-pixel.y;
  uvec4 bytes=uvec4(floor(texelFetch(source,pixel,0)*255.0+0.5));
  if(bytes.a==0u)bytes.rgb=uvec3(0u);
  else if(bytes.a!=255u)bytes.rgb=min(uvec3(255u),(bytes.rgb*255u+bytes.a/2u)/bytes.a);
@@ -605,6 +612,55 @@ void main(){
  outputColor=vec4(bytes)/255.0;
 }
 GLSL
+#if OS == .WEB {
+RenderCanvasTarget :: (gpu: *SceneGpuContext, scene: *Scene, camera: SceneCamera,
+    width: s32, height: s32, tone: SceneGpuImageTone) -> SceneGpuFrame {
+    if gpu.context != null && Surface.Lost(gpu.context) { SceneGpuRelease(gpu) }
+    caps := SceneGpuProbe(gpu)
+    if !caps.available { return .{diagnostic = caps.diagnostic} }
+    if scene.failed || scene.open.count != 0 || width <= 0 || height <= 0 {
+        return .{diagnostic = "invalid Scene or canvas extent"}
+    }
+    saved := G.SaveContext()
+    defer G.RestoreContext(saved, null)
+    if !BindContext(gpu) { return .{diagnostic = "WebGL context lost"} }
+    Core.PageFlushPaint()
+    Presenter.PageGpuFlush()
+    if !Surface.ResizeCanvas(gpu.canvas, width, height) || !Resize(gpu, width, height, 4) {
+        return .{diagnostic = "WebGL canvas extent unavailable"}
+    }
+    if gpu.image_program == 0 {
+        gpu.image_program = LoadSceneProgram(gpu, GpuProbeVertex, GpuManagedImageFragment)
+        if gpu.image_program == 0 { return .{diagnostic = "managed WebGL image program rejected"} }
+    }
+    frame := RenderTarget(gpu, scene, camera)
+    if !frame.ok { return frame }
+    G.BindFramebuffer(0x8d40, 0)
+    G.Viewport(0, 0, width, height)
+    G.Disable(0x0b71)
+    G.Disable(0x0be2)
+    G.Disable(0x0b44)
+    G.Disable(0x0bd0)
+    G.Disable(0x0c11)
+    G.UseProgram(gpu.image_program)
+    G.ActiveTexture(0x84c0)
+    G.BindTexture(0x0de1, gpu.resolved)
+    G.Uniform1i(G.Location(gpu.image_program, "source"), 0)
+    // DOM canvas import supplies the row orientation; native images flip in
+    // this pass because their lower texture row is the UI's upper row.
+    G.Uniform1i(G.Location(gpu.image_program, "flip_rows"), 0)
+    scale := tone.scale_percent
+    offset := tone.offset
+    G.Uniform4f(G.Location(gpu.image_program, "scale_percent"), cast(float32)scale.r,
+        cast(float32)scale.g, cast(float32)scale.b, cast(float32)scale.a)
+    G.Uniform4f(G.Location(gpu.image_program, "offset"), cast(float32)offset.r,
+        cast(float32)offset.g, cast(float32)offset.b, cast(float32)offset.a)
+    G.DrawArrays(4, 0, 3)
+    if G.GetError() != 0 { return .{diagnostic = "WebGL canvas presentation failed"} }
+    return frame
+}
+}
+
 DropReadbackTarget :: (framebuffer: *u32,texture: *u32) {
  G.DeleteFramebuffers(1,framebuffer);G.DeleteTextures(1,texture)
  framebuffer[0]=0;texture[0]=0
@@ -821,23 +877,63 @@ SceneGpuCancel :: (gpu: *SceneGpuContext) {unused gpu}
 }
 
 #if OS == .WEB {
+// Ordinary Image ownership and budgets also apply to GPU-only browser
+// pictures. The page texture survives subsequent scene frames and release
+// of the producer; closing its session disposes it through the provider.
+SceneGpuRenderImage :: (gpu: *SceneGpuContext, scene: *Scene, camera: SceneCamera,
+    session: Session, image: Texture2D, width: s32, height: s32,
+    tone: SceneGpuImageTone = .{scale_percent = .{100, 100, 100, 100}}) -> SceneGpuImageFrame {
+    count := Bitmaps.BitmapPixelCount(width, height)
+    if !SceneGpuImageAvailable() || !SessionValid(session) || count == 0 {
+        return .{frame = .{diagnostic = "managed WebGL image unavailable"}}
+    }
+    at: s32 = -1
+    if image.id != 0 {
+        at = Bitmaps.BitmapOwnedSlot(session.slot, session.epoch, image)
+        if at < 0 || image.width != width || image.height != height {
+            return .{frame = .{diagnostic = "managed WebGL image owner/extent mismatch"}}
+        }
+        item := *Bitmaps.bitmap_images[at]
+        if item.pixels.count != 0 || item.bytes != count * 4 ||
+        Page.PageTextureFind(cast(s32)item.provider_id) < 0 {
+            return .{frame = .{diagnostic = "managed WebGL image storage unavailable"}}
+        }
+    }
+    frame := RenderCanvasTarget(gpu, scene, camera, width, height, tone)
+    if !frame.ok { return .{frame = frame} }
+    created := image.id == 0
+    if created {
+        at = Bitmaps.BitmapAllocateOwned(session.slot, session.epoch, width, height, count * 4)
+        if at < 0 { return .{frame = .{diagnostic = "managed WebGL image budget exhausted"}} }
+        uploaded := Presenter.PageGpuTextureFromBitmap(gpu.canvas)
+        if uploaded == 0 {
+            Bitmaps.BitmapDrop(at)
+            return .{frame = .{diagnostic = "managed WebGL image import failed"}}
+        }
+        texture := Page.PageTextureRegister(uploaded, 0, false, width, height)
+        if texture == 0 {
+            Presenter.PageGpuTextureFree(uploaded)
+            Bitmaps.BitmapDrop(at)
+            return .{frame = .{diagnostic = "managed WebGL image table exhausted"}}
+        }
+        Bitmaps.bitmap_images[at].provider_id = cast(u32)texture
+    } else {
+        texture := cast(s32)Bitmaps.bitmap_images[at].provider_id
+        if !Page.PageTextureReplaceBitmap(texture, gpu.canvas, width, height) {
+            return .{frame = .{diagnostic = "managed WebGL image update failed"}}
+        }
+    }
+    Bitmaps.BitmapPublish(at)
+    gpu.resources.frames += 1
+    return .{frame = frame, image = Bitmaps.bitmap_images[at].image}
+}
+
 // Resolve the scene in its private WebGL context, then import its canvas
 // into the page presenter as a real GPU texture. Context-local GL names cannot
 // be registered as page textures. No Image allocation or pixel readback occurs.
 SceneGpuRenderCanvas :: (gpu: *SceneGpuContext,scene: *Scene,camera: SceneCamera,width: s32,height: s32)->(result: SceneGpuFrame,image: Texture2D) {
- caps:=SceneGpuProbe(gpu)
- if !caps.available {return .{diagnostic=caps.diagnostic},.{}}
- if scene.failed||scene.open.count!=0||width<=0||height<=0 {return .{diagnostic="invalid Scene or canvas extent"},.{}}
- saved:=G.SaveContext();defer G.RestoreContext(saved,null)
- if !G.MakeSceneCurrent(null,gpu.context) {return .{diagnostic="WebGL context lost"},.{}}
- Core.PageFlushPaint()
- Presenter.PageGpuFlush()
- if !Resize(gpu,width,height,4)||!Surface.ResizeCanvas(gpu.canvas,width,height) {return .{diagnostic="WebGL canvas extent unavailable"},.{}}
- frame:=RenderTarget(gpu,scene,camera)
+ frame:=RenderCanvasTarget(gpu,scene,camera,width,height,.{scale_percent=.{100,100,100,100}})
  if !frame.ok {return frame,.{}}
- G.BindFramebuffer(0x8ca8,gpu.resolve);G.BindFramebuffer(0x8ca9,0)
- G.BlitFramebuffer(0,0,width,height,0,0,width,height,0x4000,0x2600)
- if G.GetError()!=0 {return .{diagnostic="WebGL canvas presentation failed"},.{}}
  // Give the new pixels a new texture identity for retained paint damage.
  uploaded:=Presenter.PageGpuTextureFromBitmap(gpu.canvas)
  if uploaded==0 {return .{diagnostic="WebGL scene texture import failed"},.{}}

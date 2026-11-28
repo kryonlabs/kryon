@@ -1386,6 +1386,30 @@ PageGpuTextureFromBitmap :: (bitmap: s32) -> s32 {
     return texture
 }
 
+// Reuses storage for a same-sized browser image or GPU canvas. No pixels
+// cross Wasm memory and no new texture is allocated for an animation frame.
+PageGpuTextureReplaceBitmap :: (texture: s32, bitmap: s32) -> bool {
+    if page_gpu_gl == 0 || page_gpu_lost || texture == 0 || bitmap == 0 { return false }
+    PageGpuFlush()
+    scope := WebScope()
+    defer WebEnd(scope)
+    gl := page_gpu_gl
+    unused WebCall1(gl, page_gpu_names.active_texture, WebNumber(33984.0))
+    unused WebCall2(gl, page_gpu_names.bind_texture, WebNumber(3553.0), WebObject(texture))
+    unused WebCall2(gl, page_gpu_names.pixel_storei, WebNumber(37441.0), WebBool(false))
+    unused WebCall2(gl, page_gpu_names.pixel_storei, WebNumber(37440.0), WebBool(false))
+    args: [7]WebValue
+    args[0] = WebNumber(3553.0)
+    args[1] = WebNumber(0.0)
+    args[2] = WebNumber(0.0)
+    args[3] = WebNumber(0.0)
+    args[4] = WebNumber(6408.0)
+    args[5] = WebNumber(5121.0)
+    args[6] = WebObject(bitmap)
+    unused WebCall(gl, page_gpu_names.tex_sub_image_2d, *args[0], 7)
+    return !WebFailed() && WebAsNumber(WebCall0(gl, WebName("getError"))) == 0.0
+}
+
 PageGpuTextureFree :: (texture: s32) {
     if page_gpu_gl == 0 || texture == 0 { return }
     PageGpuFlush()

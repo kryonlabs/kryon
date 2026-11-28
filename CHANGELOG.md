@@ -61,6 +61,8 @@ The earlier layout changes also apply:
   managed images directly from their retained premultiplied pixels.
 - Retain native scene playback in session-owned GPU images across window
   replacement, and evaluate triangle coverage on GLES without CPU scan rows.
+- Keep browser scene images on WebGL2 with reusable session-owned textures,
+  matching channel transforms and recovery after a graphics context is lost.
 
 - Select the verified native TSX compiler for project defaults and all starters.
   Migrate watch and widget-interaction application fixtures to actual TSX and

@@ -824,6 +824,17 @@ the current host supports this path. A native shared context preserves scenes
 and images when the window context is replaced, and releases the share group
 after its last context and image are released.
 
+WebAssembly consumers enable `KRYON_WEBGL2` and link Emscripten with
+`-sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -lGL` to use the same
+`SceneGpuRenderImage` API. The scene and channel transforms render into a private
+WebGL2 canvas. Its GPU pixels update a retained page texture without preparing
+or reading CPU pixels. The normal session-owned `Image` keeps its identity,
+storage budget and cleanup rules. A lost producer is recreated; after page
+context restoration, its next frame replaces the dead GL texture while keeping
+the managed image handle. The Canvas browser behavior test compares pixels and
+channel transforms, reuses buffers over sixteen frames, rejects other sessions,
+and checks producer replacement, page recovery and disposal at three scales.
+
 `SceneGpuRender` remains the explicit CPU-image output for snapshots and hosts
 that need pixels. It does not prove that playback stayed in GPU memory. The
 native composition behavior test compares both outputs, including partial

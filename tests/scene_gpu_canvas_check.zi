@@ -1,0 +1,162 @@
+// Real WebGL scene images keep the ordinary Image lifetime and storage budget.
+GPU :: #import "scene_gpu";
+Store :: #import "bitmap_store";
+#import "bitmap_image"
+#import "session"
+#import "drawing_props"
+#import "page_texture"
+#import "page_gpu"
+#import "web"
+#import "scene"
+#import "scene_render"
+#import "std/image"
+#import "std/vec"
+
+TestManagedCanvasImages :: () -> bool {
+    session := SessionOpen()
+    foreign_session := SessionOpen()
+    defer SessionClose(session)
+    defer SessionClose(foreign_session)
+    scene: Scene
+    SceneInit(*scene)
+    defer SceneFree(*scene)
+    node := RoundedBox(*scene, 0.7, 0.8, 0.2, 0.1, UnlitMaterial(.{220, 60, 20, 255}))
+    camera := OrthographicCamera(-1.0, 1.0, 1.0, -1.0, 0.1, 10.0)
+    camera.position = .{0.0, 0.0, 3.0}
+    gpu: GPU.SceneGpuContext
+    reference_gpu: GPU.SceneGpuContext
+    defer GPU.SceneGpuRelease(*gpu)
+    defer GPU.SceneGpuRelease(*reference_gpu)
+    reference := NewImage(16, 16)
+    defer VecFree(reference.pixels)
+    image: Texture2D
+    actual: [1024]u8
+    provider: u32
+    texture: s32
+    vertex_buffer: u32
+    bytes_before := Store.bitmap_bytes
+    textures_before := PageTextureCount()
+    for frame: cast(s32)0..15 {
+        unused SetPosition(*scene, node, -0.45 + cast(float64)(frame % 4) * 0.1, 0.35, 0.0)
+        if !GPU.SceneGpuRender(*reference_gpu, *scene, camera, *reference).ok { return false }
+        tone := GPU.SceneGpuImageTone.{scale_percent = .{100, 100, 100, 100}}
+        if frame % 2 == 1 {
+            tone = .{scale_percent = .{45, 45, 35, 48}, offset = .{120, 136, 160, 0}}
+        }
+        rendered := GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, image, 16, 16, tone)
+        if !rendered.frame.ok || !rendered.frame.accelerated {
+            print("WebGL managed image: %\n", rendered.frame.diagnostic)
+            return false
+        }
+        if image.id != 0 && rendered.image.id != image.id { return false }
+        image = rendered.image
+        at := Store.BitmapOwnedSlot(session.slot, session.epoch, image)
+        if at < 0 { return false }
+        item := *Store.bitmap_images[at]
+        page := PageTextureFind(cast(s32)item.provider_id)
+        if page < 0 { return false }
+        if frame == 0 {
+            provider = item.provider_id
+            texture = page_textures[page].texture
+            vertex_buffer = gpu.buffer
+        }
+        if item.provider_id != provider || page_textures[page].texture != texture ||
+        gpu.buffer != vertex_buffer || item.pixels.count != 0 || item.premultiplied.count != 0 ||
+        gpu.readback.count != 0 || gpu.straight_texture != 0 ||
+        Store.bitmap_bytes != bytes_before + 1024 || PageTextureCount() != textures_before + 1 {
+            return false
+        }
+        if Store.BitmapUpdateOwned(session.slot, session.epoch, image, reference.pixels[:]) ||
+        GPU.SceneGpuRenderImage(*gpu, *scene, camera, foreign_session, image, 16, 16).frame.ok ||
+        GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, image, 15, 16).frame.ok {
+            return false
+        }
+        BitmapImageRelease(foreign_session, image)
+        if PageTextureRead(cast(s32)provider, *actual[0], 1024) == 0 { return false }
+        for pixel: cast(s32)0..255 {
+            first := pixel * 4
+            alpha := cast(s32)reference.pixels[first + 3]
+            if frame % 2 == 1 { alpha = alpha * 48 / 100 }
+            delta := cast(s32)actual[first + 3] - alpha
+            if delta < -1 || delta > 1 { return false }
+            for channel: cast(s32)0..2 {
+                expected := cast(s32)reference.pixels[first + channel]
+                if frame % 2 == 1 {
+                    scale: [3]s32 = .[45, 45, 35]
+                    offset: [3]s32 = .[120, 136, 160]
+                    expected = expected * scale[channel] / 100 + offset[channel]
+                }
+                expected = (expected * alpha + 127) / 255
+                presented := (cast(s32)actual[first + channel] * cast(s32)actual[first + 3] + 127) / 255
+                delta = presented - expected
+                if delta < -1 || delta > 1 {
+                    print("WebGL image frame % byte %: % != %\n", frame, first + channel, presented, expected)
+                    return false
+                }
+            }
+        }
+    }
+    // A discarded producer can be recreated without discarding the cached
+    // image. Losing the page context also retains the owner and byte budget;
+    // the next successful frame replaces only the dead page GL storage.
+    scope := WebScope()
+    scene_context := WebAsObject(WebCall1(gpu.canvas, WebName("getContext"), WebText("webgl2")))
+    scene_loss := WebAsObject(WebCall1(scene_context, WebName("getExtension"), WebText("WEBGL_lose_context")))
+    page_loss := WebAsObject(WebCall1(PageGpuContext(), WebName("getExtension"), WebText("WEBGL_lose_context")))
+    if scene_loss == 0 || page_loss == 0 {
+        WebEnd(scope)
+        return false
+    }
+    unused WebCall0(scene_loss, WebName("loseContext"))
+    WebSleep(20)
+    recreated := GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, image, 16, 16)
+    if !recreated.frame.ok || recreated.image.id != image.id {
+        WebEnd(scope)
+        return false
+    }
+    unused WebCall0(page_loss, WebName("loseContext"))
+    for attempt: cast(s32)0..49 {
+        if !PageGpuAttached() { break }
+        WebSleep(10)
+    }
+    if PageGpuAttached() || GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, image, 16, 16).frame.ok {
+        WebEnd(scope)
+        return false
+    }
+    unused WebCall0(page_loss, WebName("restoreContext"))
+    for attempt: cast(s32)0..49 {
+        if PageGpuAttached() { break }
+        WebSleep(10)
+    }
+    WebEnd(scope)
+    recovered := GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, image, 16, 16)
+    if !PageGpuAttached() || !recovered.frame.ok || recovered.image.id != image.id ||
+    Store.bitmap_bytes != bytes_before + 1024 || PageTextureCount() != textures_before + 1 ||
+    PageTextureRead(cast(s32)provider, *actual[0], 1024) == 0 {
+        return false
+    }
+    for byte: cast(s32)0..1023 {
+        delta := cast(s32)actual[byte] - cast(s32)reference.pixels[byte]
+        if delta < -1 || delta > 1 { return false }
+    }
+    // A second cached image is independent of the previous frame's image.
+    second := GPU.SceneGpuRenderImage(*gpu, *scene, camera, session, .{}, 16, 16)
+    if !second.frame.ok || second.image.id == image.id ||
+    Store.bitmap_bytes != bytes_before + 2048 || PageTextureCount() != textures_before + 2 {
+        return false
+    }
+    before: [1024]u8
+    if PageTextureRead(cast(s32)provider, *before[0], 1024) == 0 { return false }
+    GPU.SceneGpuRelease(*gpu)
+    if PageTextureRead(cast(s32)provider, *actual[0], 1024) == 0 { return false }
+    for byte: cast(s32)0..1023 {
+        if actual[byte] != before[byte] { return false }
+    }
+    SessionClose(session)
+    if Store.BitmapSlot(image.id) >= 0 || Store.BitmapSlot(second.image.id) >= 0 ||
+    Store.bitmap_bytes != bytes_before || PageTextureCount() != textures_before {
+        return false
+    }
+    print("WebGL scene images preserve pixels, tone, ownership, storage and buffers over 16 frames\n")
+    return true
+}
