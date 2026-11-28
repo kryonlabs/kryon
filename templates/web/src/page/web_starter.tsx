@@ -46,7 +46,7 @@ export function Frame(frame: App.Frame): void {
     Heading({session: session, text: "{{name}}", level: s32(1),
         bounds: NextRow(cursor, 44.0), size: s32(34)});
     Paragraph({session: session,
-        text: "This page is a Kryon application. The same Ziran source runs on a canvas and in a desktop window.",
+        text: "This page is a Kryon application. The same TSX screen and native Ziran logic run on a canvas and in a desktop window.",
         bounds: NextRow(cursor, 48.0), size: s32(17)});
     Heading({session: session, text: "Why Kryon", level: s32(2),
         bounds: NextRow(cursor, 30.0), size: s32(22)});
@@ -57,9 +57,9 @@ export function Frame(frame: App.Frame): void {
         url: "https://github.com/kryonlabs/kryon", bounds: NextRow(cursor, 24.0)});
     WebLink({session: session, text: "The Ziran language",
         url: "https://github.com/ziranlang/ziran", bounds: NextRow(cursor, 24.0)});
-    const like: ButtonProps = {id: s32(7), bounds: RowPart(cursor,
+    const like = nativeInit<ButtonProps>({id: s32(7), bounds: RowPart(cursor,
         NextRow(cursor, 40.0), s32(0), s32(3)), label: "Like",
-        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled};
+        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled});
     const pressed = Button({session: session, props: like});
     if (pressed) { Model.Like(); }
     Paragraph({session: session, text: Model.LikesText(),

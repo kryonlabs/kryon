@@ -20,36 +20,37 @@ build. Use the ordinary `kryon`/`ziran` commands to build.
 These files are Ziran's native TypeScript frontend, which differs from
 JavaScript TypeScript. Its imports resolve through `ziran.toml` exports and
 `ziran.lock`, including real checked Ziran records and functions. Native scalar
-conversions such as `s32(32)`, pointers such as `*Native.State`, borrowed slices
-and value-returning JSX are part of that frontend. JSX is a native function
+conversions such as `s32(32)`, references such as `NativeRef<Native.State>`,
+borrowed slices and value-returning JSX are part of that frontend. JSX is a native function
 call: `<Button .../>` can return a boolean and `<Text .../>` returns void.
 
-An ambient `.d.ts` can name scalar types, but cannot teach TypeScript's parser
-native pointer/slice syntax, resolve Ziran packages or preserve each JSX call's
-result type. Handwritten copies of widget records would drift from the native
-API, and a catch-all module declaration would hide mistakes. No such shim or
-React declarations are installed here.
+The compiler emits editor declarations from those checked native types. The
+extension's TypeScript server plugin resolves the exact imports for each authored
+file and supplies the native globals and JSX contract. Keep generated declarations
+in `build/.ziran/types`; do not maintain copies of widget records or install React
+declarations.
 
 ## What checks the files
 
-The workspace setting `js/ts.validate.enabled: false` disables the
-JavaScript TypeScript checker's incompatible diagnostics for this native
-project. This is the current editor setting; the deprecated
-`typescript.validate.enable` is window scoped and is ignored as a folder setting
-in a multi-root workspace. It does not change user settings or other workspaces.
-Built-in TSX highlighting, brackets, indentation and editing remain available. TypeScript
-IntelliSense only understands the standard TypeScript portion; native API
-information comes from the Ziran extension.
+Keep `js/ts.validate.enabled` enabled. Built-in TypeScript diagnostics,
+completion and hover use the compiler-generated declarations through the Ziran
+plugin. Ziran checks the native types, ownership, lifetimes and target rules;
+stock TypeScript checks the syntax and types it understands. TypeScript checking
+does not replace the native compiler check.
 
-The updated Ziran extension checks native `.zi`, `.ts` and `.tsx` with the
-actual compiler when you explicitly Check, Run or Preview. Problems from that checker have source `ziran`:
+Use **Ziran: Check Current File**, **Run** or **Preview** to run the actual
+compiler. For native TS/TSX the extension invokes
+`ziran api --typescript --out build/.ziran/types --project FILE`, then refreshes
+the TypeScript project. Problems from the native checker have source `ziran`:
 unknown imports, invalid fields, types and native lifetime rules remain errors.
 Those actions save the selected source before checking. Typing, opening,
 saving (including auto-save) and switching files never start compiler checks
-or rebuild previews. Completion and hover use declarations from the last
-explicit check; after edits, check or build again to refresh them.
-If the extension is missing or the toolchain cannot run, native checking is
-unavailable; turning off TypeScript diagnostics alone does not validate a file.
+or rebuild previews. Native completion and hover use declarations from the last
+explicit check; after edits, check or build again to refresh them. Stock
+TypeScript services continue using the last generated bindings while editing.
+A failed generation invalidates the old import mappings; unresolved imports
+remain visible. If the extension is missing or the toolchain cannot run, native
+checking is unavailable.
 For a direct check from the repository root:
 
 ```sh
@@ -60,6 +61,12 @@ Use the project's pinned toolchain and package configuration; an optional local
 checkout override belongs in ignored `ziran.local.toml` as usual. Do not install
 React, `@types/react`, an npm package named `kryon`, or replace a native import
 with a relative JavaScript import to satisfy TypeScript.
+
+Use `nativeInit<RecordType>({...})` when storing a partially specified native
+record: it applies the native record's zero/default initialization and gives the
+editor the complete checked type. Native integer conversions such as `s32(7)`
+keep arithmetic and action arguments explicit. Wide IDs remain native integers;
+do not convert them to a JavaScript `number` for the editor.
 
 ## Inspecting the pipeline
 

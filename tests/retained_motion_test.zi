@@ -39,8 +39,10 @@ ButtonFrame :: (session: Session, seconds: float64, state: s32, expected_red: u8
     expected_opacity: u8, moving: bool, cancel: bool = false) -> bool {
     if !Start(session, seconds) { return false }
     unused Button.Draw(session, .{.key = 1, .bounds = button_bounds, .state = cast(ButtonState)state})
-    first := PendingPaintAt(session, 0)
-    if first.color.r != expected_red || first.color.a != expected_opacity { return false }
+    {
+        first := PendingPaintAt(session, 0)
+        if first.color.r != expected_red || first.color.a != expected_opacity { return false }
+    }
     if cancel { TreeCancel(session); return true }
     return CommitFrame(session) == cast(FrameStatus)FrameOk && FrameMotionMoving(session) == moving
 }

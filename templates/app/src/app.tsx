@@ -88,9 +88,10 @@ interface AddTaskProps { session: Session; }
 function AddTask(row: AddTaskProps): void {
     const width = ColumnWidth(row.session);
     const field = TextField({session: row.session, state: Model.Draft(), props: {placeholder: "New task", label: "Task"}});
-    const add: ButtonProps = {label: "Add task", size: ControlSize.ControlSizeLarge,
-        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled};
-    add.bounds = {width: width, height: ButtonMeasure(add).height};
+    const add = nativeInit<ButtonProps>({label: "Add task", size: ControlSize.ControlSizeLarge,
+        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled});
+    add.bounds.width = width;
+    add.bounds.height = ButtonMeasure(add).height;
     const pressed = Button({session: row.session, props: add});
     if (pressed || field.committed) {
         if (Model.AddTask(Model.DraftText(), "Rename it in src/tasks.zi")) {

@@ -7,6 +7,7 @@ Event :: #import "sdl_event";
 sdl :: #system_library "SDL2";
 GetRenderer :: (window: *void) -> *void #foreign sdl "SDL_GetRenderer";
 ReadPixel :: (renderer: *void, bounds: *PixelBounds, format: u32, pixels: *u32, pitch: s32) -> s32 #foreign sdl "SDL_RenderReadPixels";
+ReadRgb :: (pixel: u32, format: *void, red: *u8, green: *u8, blue: *u8) #foreign sdl "SDL_GetRGB";
 Minimize :: (window: *void) #foreign sdl "SDL_MinimizeWindow";
 Restore :: (window: *void) #foreign sdl "SDL_RestoreWindow";
 Flags :: (window: *void) -> u32 #foreign sdl "SDL_GetWindowFlags";
@@ -24,6 +25,29 @@ Pixel :: (x: s32, y: s32) -> u32 {
     return row[x]
 }
 
+// Read the actual presentation target. SDL's software window path has no
+// renderer: its borrowed surface is the displayed buffer, not a texture.
+PresentedPixel :: (x: s32, y: s32, pixel: *u32) -> bool {
+    window := Desktop.DesktopWindow()
+    renderer := GetRenderer(window)
+    if renderer != null {
+        area := PixelBounds.{x, y, 1, 1}
+        return ReadPixel(renderer, *area, cast(u32)0x16362004, pixel, 4) == 0
+    }
+    surface := cast(*Desktop.DesktopWindowSurface)Desktop.GetWindowSurface(window)
+    if surface == null || surface.format == null || surface.pixels == null ||
+        surface.format.bytes != 4 || x < 0 || y < 0 ||
+        x >= surface.width || y >= surface.height { return false }
+    row := cast(*u32)*surface.pixels[cast(s64)y * surface.pitch]
+    red: u8
+    green: u8
+    blue: u8
+    ReadRgb(row[x], cast(*void)surface.format, *red, *green, *blue)
+    pixel.* = cast(u32)0xff000000 | (cast(u32)red << 16) |
+        (cast(u32)green << 8) | cast(u32)blue
+    return true
+}
+
 #program_export
 main :: () -> s32 {
     if !Desktop.OpenDesktopSized(64, 48) { return 1 }
@@ -33,9 +57,8 @@ main :: () -> s32 {
     Window.ClearWindowFrame(.{11, 22, 33, 255})
     Window.EndWindowFrame()
     if Window.WindowHidden() || Pixel(63, 47) != cast(u32)0xff0b1621 { return 3 }
-    corner := PixelBounds.{63, 47, 1, 1}
     presented: u32
-    if ReadPixel(GetRenderer(Desktop.DesktopWindow()), *corner, cast(u32)0x16362004, *presented, 4) != 0 ||
+    if !PresentedPixel(63, 47, *presented) ||
         presented != cast(u32)0xff0b1621 { return 4 }
     if !Desktop.ResizeDesktop(80, 40) || Window.WindowWidth() != 64 { return 5 }
     Window.BeginWindowFrame()

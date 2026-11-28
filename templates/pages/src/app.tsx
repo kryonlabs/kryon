@@ -32,9 +32,9 @@ function Label(label: LabelProps): void {
 interface TabProps { session: Session; row: Rectangle; index: s32; label: string; }
 
 function Tab(tab: TabProps): void {
-    const props: ButtonProps = {id: s32(10) + tab.index,
+    const props = nativeInit<ButtonProps>({id: s32(10) + tab.index,
         bounds: RowPart(Model.Page(), tab.row, tab.index, s32(3)), label: tab.label,
-        selected: Model.Current() === tab.index};
+        selected: Model.Current() === tab.index});
     if (Model.Current() === tab.index) {
         props.tone = ButtonTone.ButtonToneAccent;
         props.emphasis = ButtonEmphasis.ButtonEmphasisFilled;
@@ -52,9 +52,9 @@ function Home(home: HomeProps): void {
     Label({session: home.session,
         text: "Pick a book in the library. Settings change what it shows.",
         bounds: NextRow(Model.Page(), 22.0), size: FontSize(Model.Page(), s32(16))});
-    const open: ButtonProps = {id: s32(22), bounds: RowPart(Model.Page(),
+    const open = nativeInit<ButtonProps>({id: s32(22), bounds: RowPart(Model.Page(),
         NextRow(Model.Page(), 40.0), s32(0), s32(2)), label: "Open the library",
-        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled};
+        tone: ButtonTone.ButtonToneAccent, emphasis: ButtonEmphasis.ButtonEmphasisFilled});
     const pressed = Button({session: home.session, props: open});
     if (pressed) { Model.Show(PageLibrary); }
 }
@@ -65,8 +65,8 @@ interface LibraryProps { session: Session; }
 function Library(library: LibraryProps): void {
     const cursor = Model.Page();
     const books = Model.VisibleBooks();
-    const props: ListBoxProps = {id: s32(30), bounds: NextRow(cursor, 6.0 * 34.0),
-        row_height: s32(34)};
+    const props = nativeInit<ListBoxProps>({id: s32(30), bounds: NextRow(cursor, 6.0 * 34.0),
+        row_height: s32(34)});
     if (cursor.cells) {
         // Kryon measures the list in pixels; a cell is eight of them.
         props.bounds.height = 6.0;
@@ -89,12 +89,12 @@ function Library(library: LibraryProps): void {
 interface SettingsProps { session: Session; }
 
 function Settings(settings: SettingsProps): void {
-    const favorites: CheckboxProps = {id: s32(40), bounds: NextRow(Model.Page(), 32.0),
-        label: "Show favorites only", checked: Model.FavoritesOnly()};
+    const favorites = nativeInit<CheckboxProps>({id: s32(40), bounds: NextRow(Model.Page(), 32.0),
+        label: "Show favorites only", checked: Model.FavoritesOnly()});
     const favoritesChanged = Checkbox({session: settings.session, props: favorites});
     if (favoritesChanged.changed) { Model.SetFavoritesOnly(favoritesChanged.checked); }
-    const authors: CheckboxProps = {id: s32(41), bounds: NextRow(Model.Page(), 32.0),
-        label: "Show authors", checked: Model.ShowAuthors()};
+    const authors = nativeInit<CheckboxProps>({id: s32(41), bounds: NextRow(Model.Page(), 32.0),
+        label: "Show authors", checked: Model.ShowAuthors()});
     const authorsChanged = Checkbox({session: settings.session, props: authors});
     if (authorsChanged.changed) { Model.SetShowAuthors(authorsChanged.checked); }
 }

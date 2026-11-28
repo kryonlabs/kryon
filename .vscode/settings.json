@@ -4,5 +4,5 @@
     "*.tsx": "typescriptreact"
   },
   "typescript.preferences.jsxAttributeCompletionStyle": "braces",
-  "js/ts.validate.enabled": false
+  "js/ts.validate.enabled": true
 }

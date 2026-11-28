@@ -36,9 +36,9 @@ export function Frame(frame: App.Frame): void {
     const rows = Model.Rows();
     Label({session: session, text: Model.Summary(), bounds: NextRow(cursor, 22.0),
         size: FontSize(cursor, s32(16))});
-    const props: ListBoxProps = {id: s32(10), bounds: NextRow(cursor, 6.0 * 36.0),
+    const props = nativeInit<ListBoxProps>({id: s32(10), bounds: NextRow(cursor, 6.0 * 36.0),
         row_height: s32(36), selected_index: Model.Selection(), scroll_offset: Model.Scroll(),
-        focused: true, navigation: move};
+        focused: true, navigation: move});
     if (cursor.cells) {
         // Six one-cell rows; Kryon measures the list in pixels, and a cell
         // is eight of them.

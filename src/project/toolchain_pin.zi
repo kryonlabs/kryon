@@ -3,15 +3,15 @@
 // [toolchain] floats on a branch (`ziran new` writes "master") this pin,
 // and keeps a project's own exact commit.
 KryonZiranGit :: "https://git.waozi.xyz/ziranlang/ziran.git";
-KryonZiranRef :: "fe57aa00fe91541afd347d3be0aad7fcf8d3044f";
+KryonZiranRef :: "f15211470c1f0e256be93112780233904da3226a";
 
 // The Kryon and CSS the app template pins with that Ziran. A CSS package is
 // built on one Kryon, so an app pins the same one; `kryon upgrade` moves an
 // app to this set.
 KryonGit :: "https://git.waozi.xyz/kryonlabs/kryon.git";
-KryonRef :: "0724d828113af5fba018c66103e6566ed733750e";
+KryonRef :: "6dd57498151ea2d0cb08db5f835aa2593aaef7e7";
 KryonCssGit :: "https://git.waozi.xyz/kryonlabs/css.git";
-KryonCssRef :: "f5ee1580d78fe4453d5b8202396a3e0132fcdda3";
+KryonCssRef :: "9c14053fc17b7d50e4d61a78f97b69f550181a72";
 
 // A manifest table's git and ref, as `kryon init` and `kryon upgrade` set them.
 TablePin :: struct {

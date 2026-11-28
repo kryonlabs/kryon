@@ -39,6 +39,11 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Generate clean TSX starters with the verified Ziran, Kryon and CSS package
+  pins. Initialize partial native records through their checked native types,
+  enable TypeScript editor validation, and document compiler-generated bindings
+  without React runtime declarations.
+
 - Apply each editable TSX scene's checked disabled and reduced-motion options
   in the portable browser preview before drawing. Publish the complete maintained
   example inventory, remove unused Ziran screen/style scaffolds, and select the

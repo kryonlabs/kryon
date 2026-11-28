@@ -19,42 +19,40 @@ from toolchain import ZIRAN_ROOT, pinned, kryon_only
 ROOT = Path(__file__).resolve().parents[1]
 ZIRAN = str(ZIRAN_ROOT / "build/bin/ziran")
 
-APP = '''App :: #import "kryon/app";
-Text :: #import "kryon/text";
-#import "kryon/geometry"
-#import "kryon/session"
-#import "Window"
+APP = '''import * as App from "kryon/app";
+import { Session } from "kryon/session";
+import { Text } from "kryon/tsx/text";
+import * as Window from "kryon/window";
 
-frames: s32;
-hidden_at: s32;
-intercepting: bool;
+let frames: s32 = s32(0);
+let hiddenAt: s32 = s32(0);
+let intercepting: boolean = false;
 
-Frame :: (frame: App.Frame) {
-    session := Session.{.slot = frame.slot, .epoch = frame.epoch}
-    frames += 1
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    frames = frames + s32(1);
     // Hosts that cannot intercept closing (the terminal) only draw.
-    if frames == 1 { intercepting = WindowInterceptClose(true) }
-    if frames > 3000 { WindowQuit(); return }
-    if intercepting && hidden_at == 0 && WindowTakeCloseRequest() {
-        WindowHide()
-        hidden_at = frames
+    if (frames === s32(1)) { intercepting = Window.WindowInterceptClose(true); }
+    if (frames > s32(3000)) { Window.WindowQuit(); return; }
+    if (intercepting && hiddenAt === s32(0) && Window.WindowTakeCloseRequest()) {
+        Window.WindowHide();
+        hiddenAt = frames;
     }
-    if hidden_at > 0 && frames == hidden_at + 1 && WindowVisible() {
-        WindowQuit()
+    if (hiddenAt > s32(0) && frames === hiddenAt + s32(1) && Window.WindowVisible()) {
+        Window.WindowQuit();
     }
-    if hidden_at > 0 && frames == hidden_at + 20 { WindowShow() }
-    if hidden_at > 0 && frames == hidden_at + 22 {
-        if !WindowVisible() { WindowQuit(); return }
-        WindowQuit()
+    if (hiddenAt > s32(0) && frames === hiddenAt + s32(20)) { Window.WindowShow(); }
+    if (hiddenAt > s32(0) && frames === hiddenAt + s32(22)) {
+        if (!Window.WindowVisible()) { Window.WindowQuit(); return; }
+        Window.WindowQuit();
     }
-    text: Text.Props
-    text.key = cast(u64)1
-    text.bounds = Rectangle.{20.0, 20.0, 300.0, 30.0}
-    text.text = "window probe"
-    Text.Draw(session, text)
-    return
+    <Text session={session} props={{key: u64(1),
+        bounds: {x: 20, y: 20, width: 300, height: 30}, text: "window probe"}}/>;
 }
-main :: () -> s32 { return App.Run(App.Window.{.title = "window probe"}, Frame) }
+
+export function main(): s32 {
+    return App.Run({title: "window probe"}, Frame);
+}
 '''
 
 DRIVER = '''import subprocess
@@ -119,8 +117,9 @@ sys.exit(code)
 
 def private_environment():
     env = os.environ.copy()
-    for name in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"):
+    for name in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS"):
         env.pop(name, None)
+    env["HARMONY_DESKTOP_RECOVERY"] = "0"
     return env
 
 
@@ -131,8 +130,8 @@ def main():
         project = Path(directory)
         (project / "src").mkdir()
         (project / "ziran.toml").write_text(pinned(
-            '[package]\nname = "window_probe"\nentry = "src/app.zi"\n'
-            'module_roots = ["src"]\nbridge_modules = ["app"]\n\n'
+            '[package]\nname = "window_probe"\nentry = "src/app.tsx"\n'
+            'module_roots = ["src"]\n\n'
             '[toolchain]\ngit = "https://github.com/ziranlang/ziran.git"\n'
             'ref = "master"\n\n'
             '[dependencies.kryon]\ngit = "https://github.com/kryonlabs/kryon.git"\n'
@@ -145,7 +144,7 @@ def main():
             f'[overrides]\nKryon = "{ROOT}"\n'
             f'ziran = "{ZIRAN_ROOT}"\n'
         ))
-        (project / "src/app.zi").write_text(APP)
+        (project / "src/app.tsx").write_text(APP)
         (project / "driver.py").write_text(DRIVER)
         env = private_environment()
         run([ZIRAN, "lock"], project, env)
