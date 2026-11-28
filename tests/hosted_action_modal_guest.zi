@@ -2,9 +2,10 @@
 // tests/ziran_hosted_action_modal_test.sh through Kryon's real widget host.
 #import "kryon/session"
 #import "kryon/tree"
-Modal :: #import "kryon/modal";
-TitleBar :: #import "kryon/title_bar";
+NativeTitleBar :: #import "kryon/title_bar";
 Dropdown :: #import "kryon/dropdown";
+NativeModal :: #import "kryon/modal";
+View :: #import "hosted_action_modal_view";
 
 test_host :: #system_library "host_api";
 TestSessionHost :: () -> Session #foreign test_host;
@@ -17,22 +18,21 @@ main :: () -> s32 {
     options: [1]Dropdown.Option = .[Dropdown.Option.{.label = "Settings"}]
     // Removing the title bar after frame zero changes the modal node index.
     if frame == 0 {
-        unused TitleBar.Draw(session, TitleBar.Props.{.key = cast(u64)19, .title = "Customize"}, options[:])
+        unused View.ScreenTitleBar(session, NativeTitleBar.Props.{.key = cast(u64)19, .title = "Customize"}, options[:])
     }
-    actions: [2]Modal.ActionModalAction = .[
-        Modal.ActionModalAction.{.key = cast(u64)1, .label = "Keep editing"},
-        Modal.ActionModalAction.{.key = cast(u64)2, .label = "Discard"},
+    actions: [2]NativeModal.ActionModalAction = .[
+        NativeModal.ActionModalAction.{.key = cast(u64)1, .label = "Keep editing"},
+        NativeModal.ActionModalAction.{.key = cast(u64)2, .label = "Discard"},
     ]
-    decision := Modal.ActionModal(session, Modal.ActionModalProps.{.key = cast(u64)17,
+    decision := View.ScreenActionModal(session, NativeModal.ActionModalProps.{.key = cast(u64)17,
         .title = "Unsaved changes", .message = "Your draft stays here."}, actions[:])
     // Nothing was clicked, so the open dialog makes no decision yet.
     if decision.action != 0 { return 1 }
     // Match an application that submits its dialog in a hosted root scope.
     // Escape must reach only this upper modal, despite changing node indices.
     if !TreePushScope(session, 0) { return 2 }
-    result := Modal.Draw(session, Modal.Props.{.key = cast(u64)29,
+    result := View.ScreenModal(session, NativeModal.Props.{.key = cast(u64)29,
         .title = "Habit", .dismiss_disabled = frame >= 3})
-    if result.opened { unused End(session) }
     if !End(session) { return 3 }
     if frame == 1 {
         if !result.dismissed || result.opened { return 4 }

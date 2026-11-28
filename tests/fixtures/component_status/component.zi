@@ -1,6 +1,5 @@
 #import "component_protocol"
-Text :: #import "kryon/text";
-#import "geometry"
+ComponentView :: #import "component_view";
 #import "std/vec"
 
 component_schema_version: s64 = 1;
@@ -20,10 +19,6 @@ Frame :: () -> s64 {
     if ComponentText() == "advance" { component_count += 1 }
     session := ComponentSession()
     bounds := ComponentBounds()
-    Text.Draw(session, Text.Props.{
-        .key = 102, .bounds = Rectangle.{
-            bounds.x + 140.0, bounds.y + 16.0, 150.0, 28.0
-        }, .text = Label(), .size = Text.Text18
-    })
+    ComponentView.Screen(session, bounds.x, bounds.y, Label())
     return 0
 }

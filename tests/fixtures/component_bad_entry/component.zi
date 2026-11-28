@@ -1,6 +1,5 @@
 #import "component_protocol"
-Text :: #import "kryon/text";
-#import "geometry"
+ComponentView :: #import "component_view";
 
 component_schema_version: s64 = 2;
 component_count: s64 = 99;
@@ -11,10 +10,6 @@ Frame :: () -> s32 {
     if component_schema_version < 2 { return 1 }
     session := ComponentSession()
     bounds := ComponentBounds()
-    Text.Draw(session, Text.Props.{
-        .key = 601, .bounds = Rectangle.{
-            bounds.x + 16.0, bounds.y + 16.0, 180.0, 28.0
-        }, .text = "bad entry", .size = Text.Text18
-    })
+    ComponentView.Screen(session, bounds.x, bounds.y)
     return 0
 }

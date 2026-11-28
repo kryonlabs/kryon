@@ -24,9 +24,9 @@ sys.path.insert(0, str(repo / 'tests'))
 from toolchain import kryon_test_project, ZIRAN_ROOT
 # This internal ABI fixture builds with the same current-tree tools as its host.
 kryon_test_project(project, package_overrides=(("ziran", ZIRAN_ROOT),))
-for name in ('component', 'component_protocol'):
-    (project / 'src' / (name + '.zi')).write_bytes(
-        (repo / 'tests/fixtures/component_bad_abi' / (name + '.zi')).read_bytes())
+for name in ('component.zi', 'component_protocol.zi', 'component_view.tsx'):
+    (project / 'src' / name).write_bytes(
+        (repo / 'tests/fixtures/component_bad_abi' / name).read_bytes())
 PYFIXTURE
         cd "$project"
         source_root="$project/src"

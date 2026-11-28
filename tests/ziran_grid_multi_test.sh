@@ -11,9 +11,11 @@ python3 - "$repo" "$work" "$ziran_root" <<'PUBLIC'
 import pathlib, shutil, sys, tomllib
 repo, work, ziran_root = map(pathlib.Path, sys.argv[1:])
 consumer = work / 'consumer'
-consumer.mkdir(exist_ok=True)
-shutil.copyfile(repo / 'tests/grid_multi_public_test.zi', consumer / 'grid_multi_public_test.zi')
-(consumer / 'ziran.toml').write_text('[package]\nname = "grid_consumer"\nentry = "grid_multi_public_test.zi"\nmodule_roots = ["."]\n[toolchain]\ngit = "https://github.com/ziranlang/ziran.git"\nref = "master"\n[dependencies.kryon]\ngit = "https://github.com/kryonlabs/kryon.git"\nref = "master"\n')
+if consumer.exists():
+    shutil.rmtree(consumer)
+consumer.mkdir(parents=True)
+shutil.copyfile(repo / 'tests/grid_multi_public_test.tsx', consumer / 'grid_multi_public_test.tsx')
+(consumer / 'ziran.toml').write_text('[package]\nname = "grid_consumer"\nentry = "grid_multi_public_test.tsx"\nmodule_roots = ["."]\n[toolchain]\ngit = "https://github.com/ziranlang/ziran.git"\nref = "master"\n[dependencies.kryon]\ngit = "https://github.com/kryonlabs/kryon.git"\nref = "master"\n')
 overrides = {'kryon': repo, 'ziran': ziran_root}
 local = repo / 'ziran.local.toml'
 if local.exists():
@@ -22,7 +24,7 @@ if local.exists():
 (consumer / 'ziran.local.toml').write_text('[overrides]\n' + ''.join(f'{name} = "{path}"\n' for name, path in overrides.items()))
 PUBLIC
 (cd "$work/consumer" && "$ziran" lock)
-(cd "$work/consumer" && "$ziran" ir --project --root . -o "$work/public-ir" grid_multi_public_test.zi)
+(cd "$work/consumer" && "$ziran" ir --project --root . -o "$work/public-ir" grid_multi_public_test.tsx)
 "$ziran" ir --root "$work/public-ir" --module-path "$work/public-ir" -o "$work/public-saved-ir" "$work/public-ir/grid_multi_public_test.zir"
 cmp "$work/public-ir/grid_multi_public_test.zir" "$work/public-saved-ir/grid_multi_public_test.zir"
 set -- \

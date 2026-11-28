@@ -1,7 +1,5 @@
 #import "component_protocol"
-Button :: #import "kryon/button";
-Text :: #import "kryon/text";
-#import "kryon/geometry"
+ComponentView :: #import "component_view";
 #import "std/vec"
 
 ComponentLabel :: struct { text: string }
@@ -26,17 +24,10 @@ Frame :: () -> s64 {
     if component_schema_version < 1 { return 1 }
     session := ComponentSession()
     bounds := ComponentBounds()
-    action := Button.Draw(session, Button.Props.{
-        .key = 101, .bounds = Rectangle.{
-            bounds.x + 16.0, bounds.y + 16.0, 96.0, 36.0
-        }, .label = "Increment"
-    })
-    if action != 0 { component_count += 1; component_owned.samples[0] += 1; component_owned.samples[1] = component_count }
-    Text.Draw(session, Text.Props.{
-        .key = 102, .bounds = Rectangle.{
-            bounds.x + 16.0, bounds.y + 64.0, 180.0, 28.0
-        }, .text = Label(), .size = Text.Text18
-    })
+    if ComponentView.ScreenButton(session, bounds.x, bounds.y) {
+        component_count += 1; component_owned.samples[0] += 1; component_owned.samples[1] = component_count
+    }
+    ComponentView.ScreenLabel(session, bounds.x, bounds.y, Label())
     if component_count != 7 && component_owned.samples[1] != component_count { return 1 }
     return 0
 }

@@ -16,8 +16,8 @@ repo, project = map(Path, sys.argv[1:])
 sys.path.insert(0, str(repo / 'tests'))
 from toolchain import kryon_test_project
 kryon_test_project(project)
-(project / 'src/hosted_action_modal_guest.zi').write_bytes(
-    (repo / 'tests/hosted_action_modal_guest.zi').read_bytes())
+for name in ('hosted_action_modal_guest.zi', 'hosted_action_modal_view.tsx'):
+    (project / 'src' / name).write_bytes((repo / 'tests' / name).read_bytes())
 PYFIXTURE
 (cd "$work/project" && "$ziran" bundle --root "$work/project/src" --project --offline \
     --define KRYON_HOSTED_UI --entry hosted_action_modal_guest:main \
