@@ -39,6 +39,10 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Fetch the website's exact locked compiler from its declared repository and
+  publish mixed TSX, TypeScript and Ziran example sources on both CI hosts.
+- Let custom native GPU loops compose TSX over their own fully repainted scene
+  through the shared surface lifecycle and checked vertex type.
 - Keep incremental TSX builds clean under `make -q` while invalidating changed
   module paths and source contents, including edits with preserved timestamps.
 - Publish a complete runnable TSX website guide with the ordinary Ziran workflow.

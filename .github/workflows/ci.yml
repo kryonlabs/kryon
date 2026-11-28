@@ -39,7 +39,7 @@ jobs:
       # and on x86-64 nasm for dav1d's and libaom's SIMD; arm64 builds assemble
       # with the C compiler.
       - name: Set up the locked Ziran, its packages and the build tools
-        uses: ziranlang/ziran/.github/actions/setup@4135e07fae33bcd0c00dd66b5716fdfe19c1fca5
+        uses: ziranlang/ziran/.github/actions/setup@a4956dec87b259c044ef7cb661aafa0ba2d742c5
         with:
           project: kryon
           path: ziran
@@ -97,7 +97,7 @@ jobs:
 
       # The locked compiler comes prebuilt, and the package checkouts cached.
       - name: Set up the locked Ziran and fetch packages
-        uses: ziranlang/ziran/.github/actions/setup@4135e07fae33bcd0c00dd66b5716fdfe19c1fca5
+        uses: ziranlang/ziran/.github/actions/setup@a4956dec87b259c044ef7cb661aafa0ba2d742c5
         with:
           project: kryon
           path: ziran
@@ -140,7 +140,7 @@ jobs:
       # The locked compiler comes prebuilt, the package checkouts cached, and
       # Ubuntu packages from the canonical archive.
       - name: Set up the locked Ziran, its packages and the build tools
-        uses: ziranlang/ziran/.github/actions/setup@4135e07fae33bcd0c00dd66b5716fdfe19c1fca5
+        uses: ziranlang/ziran/.github/actions/setup@a4956dec87b259c044ef7cb661aafa0ba2d742c5
         with:
           project: kryon
           path: ziran
@@ -225,13 +225,13 @@ jobs:
           set -- /usr/share/vulkan/icd.d/lvp_icd*.json
           test -f "$1"
           export VK_DRIVER_FILES="$1"
-          env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS YUE_DESKTOP_RECOVERY=0 make sdl3-test
+          env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS HARMONY_DESKTOP_RECOVERY=0 make sdl3-test
 
       - name: Build and test
         if: matrix.shard != 'site'
         env:
           CHROMIUM: google-chrome
-        run: env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS YUE_DESKTOP_RECOVERY=0 make test-shard-${{ matrix.shard }}
+        run: env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS HARMONY_DESKTOP_RECOVERY=0 make test-shard-${{ matrix.shard }}
 
       - name: Check repeatable frame workloads
         if: matrix.shard == 'hosts'
@@ -279,7 +279,7 @@ jobs:
       # The locked compiler comes prebuilt, the package checkouts cached, and
       # Ubuntu packages from the canonical archive.
       - name: Set up the locked Ziran, its packages and the build tools
-        uses: ziranlang/ziran/.github/actions/setup@4135e07fae33bcd0c00dd66b5716fdfe19c1fca5
+        uses: ziranlang/ziran/.github/actions/setup@a4956dec87b259c044ef7cb661aafa0ba2d742c5
         with:
           project: kryon
           path: ziran
@@ -327,7 +327,7 @@ jobs:
       # The locked compiler comes prebuilt, the package checkouts cached, and
       # Ubuntu packages from the canonical archive.
       - name: Set up the locked Ziran, its packages and the build tools
-        uses: ziranlang/ziran/.github/actions/setup@4135e07fae33bcd0c00dd66b5716fdfe19c1fca5
+        uses: ziranlang/ziran/.github/actions/setup@a4956dec87b259c044ef7cb661aafa0ba2d742c5
         with:
           project: kryon
           path: ziran

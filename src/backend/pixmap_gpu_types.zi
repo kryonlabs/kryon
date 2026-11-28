@@ -1,0 +1,11 @@
+// Shared checked vertex layout for synchronous GPU paint callbacks.
+PixmapGpuVertex :: struct {
+    x: float32
+    y: float32
+    r: u8
+    g: u8
+    b: u8
+    a: u8
+    u: float32
+    v: float32
+}

@@ -4,6 +4,7 @@
 Surface :: #import "zx_surface";
 Pixels :: #import "pixmap";
 Bitmaps :: #import "bitmap_store";
+using Types :: #import "pixmap_gpu_types";
 #import "pixmap_gpu"
 #import "app_types"
 #import "geometry"
@@ -47,6 +48,10 @@ ReleaseRecording :: () {
     pixmap_gpu_entry_count = 0
 }
 
+// Custom native loops may open once, render complete frames, then close before
+// destroying their device. Paint* callbacks consume borrowed slices synchronously;
+// they must not re-enter composition or retain vertices or pixels after returning.
+#scope_export
 Open :: () -> bool {
     if opened || pixmap_gpu_active { return false }
     maximum := PaintOpen(PixmapGpuAtlasSide)
@@ -78,6 +83,7 @@ Close :: () {
     opened = false; failed = false; frame_width = 0; frame_height = 0
 }
 
+#scope_module
 Image :: (slot: s32) -> bool {
     if slot < 0 || slot >= Pixels.PixmapImageLimit { return false }
     width := Pixels.pixmap_image_widths[slot]; height := Pixels.pixmap_image_heights[slot]
@@ -119,9 +125,16 @@ Submit :: () -> bool {
 // the frame returns; never continue by rasterizing the frame on the CPU.
 Flush :: () { if !Submit() { failed = true; PixmapGpuRecordClear() } }
 
+// The caller owns the session and passes its public TSX Draw callback through
+// SurfaceComposition; Render opens/closes frame input and commits the same tree.
+// With clear_background=false, the host must repaint its whole underlying surface
+// before every call and pass refresh=true; stale target pixels cannot be retained.
+#scope_export
 Render :: (composition: *Surface.SurfaceComposition, width: s32, height: s32,
-    input: FrameInputSnapshot, pixels: []u32, rgba: []u8, paint: *Surface.SurfacePaint, refresh: bool) -> bool {
+    input: FrameInputSnapshot, pixels: []u32, rgba: []u8, paint: *Surface.SurfacePaint, refresh: bool,
+    clear_background: bool = true) -> bool {
     unused pixels; unused rgba
+    if !clear_background && !refresh { return false }
     if !opened && !Open() { return false }
     if width > pixmap_gpu_max_image || height > pixmap_gpu_max_image { return false }
     frame_width = width; frame_height = height
@@ -166,7 +179,7 @@ Render :: (composition: *Surface.SurfaceComposition, width: s32, height: s32,
         area = RectangleIntersection(change.area, viewport)
     }
     if area.width > 0.0 && area.height > 0.0 {
-        Pixels.PixmapDamageBegin(area, cast(u32)Pixels.PixmapBackground)
+        Pixels.PixmapDamageBegin(area, cast(u32)Pixels.PixmapBackground, clear_background)
         paint.damage = Pixels.PixmapDamageBounds()
         if retained {
             if !PaintSnapshotEmit(session) { return false }
@@ -179,12 +192,18 @@ Render :: (composition: *Surface.SurfaceComposition, width: s32, height: s32,
     return true
 }
 
+#scope_module
+RenderOpaque :: (composition: *Surface.SurfaceComposition, width: s32, height: s32,
+    input: FrameInputSnapshot, pixels: []u32, rgba: []u8, paint: *Surface.SurfacePaint, refresh: bool) -> bool {
+    return Render(composition, width, height, input, pixels, rgba, paint, refresh)
+}
+
 #scope_export
 Run :: (window: Window, draw: Draw, idle_ms: s32 = 0,
     clock: Surface.SurfaceClock = Surface.SurfaceClockNone,
     wake: Surface.SurfaceWake = Surface.SurfaceWakeNone) -> s32 {
     if opened || pixmap_gpu_active { return 1 }
-    renderer: Surface.SurfaceRenderer = Render
+    renderer: Surface.SurfaceRenderer = RenderOpaque
     composition: Surface.SurfaceComposition
     return Surface.SurfaceLoop(window, draw, idle_ms, renderer, 0, clock,
         composition.present_rows, wake, composition.pixel_output, false, Close)

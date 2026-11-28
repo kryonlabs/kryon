@@ -212,6 +212,14 @@ text/image texture updates. The host draws them into a retained GPU target;
 the application does not allocate or upload a CPU framebuffer. Unsupported GPU
 initialization or a failed paint operation ends the surface with status 1.
 
+A custom native render loop uses the same module's `Open`, `Render` and
+`Close` functions, with `SurfaceComposition` holding its session and TSX draw
+callback. Call `Close` before destroying the host device. A host that redraws
+its own scene beneath the UI passes `refresh=true, clear_background=false` to
+`Render` after repainting that complete scene on every frame. Omitting the
+background clear without a full refresh is rejected. The ordinary surface loop
+retains its background clear and damage tracking.
+
 Bind the ordinary surface `Open`, `Event` and `Close` capabilities together with
 these capabilities from `zx_surface_gpu` (using their exact package-qualified
 module name from the bundle metadata):

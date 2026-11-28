@@ -6,16 +6,8 @@
 #import "drawing_props"
 #import "vec"
 
-PixmapGpuVertex :: struct {
-    x: float32
-    y: float32
-    r: u8
-    g: u8
-    b: u8
-    a: u8
-    u: float32
-    v: float32
-}
+using Types :: #import "pixmap_gpu_types";
+
 // slot is the image, or -1 for the atlas holding solid paint, glyphs and corners.
 PixmapGpuBatch :: struct { slot: s32; smooth: bool; first: s32; count: s32 }
 PixmapGpuUpload :: struct { x: s32; y: s32; width: s32; height: s32; start: s32 }
