@@ -1,6 +1,8 @@
 // The terminal frame loop App.Run runs: the application's frames on the
 // alternate screen, keyed input and presentation.
 App :: #import "app_types";
+Clock :: #import "clock_linux";
+Components :: #import "component_frame_slot";
 #import "byte_text_linux"
 using SessionModule :: #import "session";
 using Geometry :: #import "geometry";
@@ -9,6 +11,7 @@ using Geometry :: #import "geometry";
 #import "tree"
 #import "tree_draw"
 #import "tree_input"
+#import "frame_motion"
 #import "utf8"
 
 using FrameStatus;
@@ -34,6 +37,7 @@ TerminalState :: struct {
 }
 
 active_draw: App.Draw;
+quiet_frames: s32;
 
 // The structural probe's draw: the app's own draw into the probe frame.
 StructuralProbeDraw :: (session: Session, bounds: Rectangle) -> s32 {
@@ -89,6 +93,7 @@ LeaveTerminal :: (state: *TerminalState) {
 // screen storage, rendering effects, and presentation.
 RenderFrame :: (session: Session, viewport: Rectangle, interactive: bool) -> s32 {
     TerminalBegin(80, 24)
+    SetFrameMotionTime(session, cast(float64)Clock.Milliseconds() / 1000.0)
     unused StyleStructuralProbeFrame(session, cast(u64)1, viewport, StructuralProbeDraw)
     if BeginFrame(session, cast(u64)1, viewport) !=
         cast(FrameStatus)FrameOk {
@@ -96,7 +101,13 @@ RenderFrame :: (session: Session, viewport: Rectangle, interactive: bool) -> s32
     }
     App.CallDraw(active_draw, session.slot, session.epoch, viewport)
     result: s32 = 0
-    if EndFrame(session) != cast(FrameStatus)FrameOk { result = 1 }
+    finished := EndFrameRetained(session, true)
+    if finished.status != cast(FrameStatus)FrameOk { result = 1 }
+    if finished.paint_unchanged {
+        if quiet_frames < 2 { quiet_frames += 1 }
+        return result
+    }
+    quiet_frames = 0
     if result == 0 && interactive && !WriteControl("\x1b[2J\x1b[H") {
         result = 1
     }
@@ -118,6 +129,7 @@ Run :: (window: App.Window, draw: App.Draw) -> s32 {
         return 1
     }
     active_draw = draw
+    quiet_frames = 0
     result: s32 = RenderFrame(session, viewport, interactive)
     if interactive {
         input: TerminalPollDescriptor
@@ -127,20 +139,29 @@ Run :: (window: App.Window, draw: App.Draw) -> s32 {
         pending_count: s32 = 0
         pending_needed: s32 = 0
         escape_stage: s32 = 0
+        escape_due: s64 = 0
         sequence_number: s32 = 0
         sequence_modifiers: s32 = 0
         sequence_part: s32 = 0
         while result == 0 && !TerminalQuitRequested() {
             // Escape alone is a key; a sequence's next byte follows at once.
-            timeout: s32 = 30000
-            if escape_stage == 1 { timeout = 25 }
+            timeout: s32 = -1
+            if quiet_frames < 2 || FrameMotionMoving(session) { timeout = 16 }
+            now := Clock.Milliseconds()
+            delay := Components.NextDelay(session, cast(float64)now / 1000.0)
+            if delay > 0 && (timeout < 0 || delay < timeout) { timeout = delay }
+            if escape_stage == 1 {
+                remaining := escape_due - now
+                if remaining < 1 { remaining = 1 }
+                if timeout < 0 || remaining < cast(s64)timeout { timeout = cast(s32)remaining }
+            }
             ready: s32 = RunPoll(*input, 1, timeout)
             if ready < 0 {
                 result = 1
                 break
             }
             if ready == 0 {
-                if escape_stage == 1 {
+                if escape_stage == 1 && Clock.Milliseconds() >= escape_due {
                     escape_stage = 0
                     KeyboardModifiersSend(session, 0)
                     KeyboardSend(session, 256)
@@ -155,6 +176,7 @@ Run :: (window: App.Window, draw: App.Draw) -> s32 {
                 result = 1
                 break
             }
+            quiet_frames = 0
             if key == cast(u8)3 { break }
             if key == cast(u8)27 {
                 if escape_stage == 1 {
@@ -162,6 +184,7 @@ Run :: (window: App.Window, draw: App.Draw) -> s32 {
                     KeyboardSend(session, 256)
                 }
                 escape_stage = 1
+                escape_due = Clock.Milliseconds() + 25
                 pending_count = 0
                 pending_needed = 0
                 continue

@@ -49,6 +49,9 @@ shared input snapshot, retained motion and component timers, and sends absolute
 deadlines to the desktop player, native executable host and embedded
 Canvas/Android players. Timer callers use the same clock for absolute due times.
 Low-level lifecycle callers can instead supply time through `Tick`.
+The native terminal host samples the monotonic clock before composition, settles
+changed frames and waits for input or the next component deadline. Unchanged
+frames retain the presented screen; idle components do not repaint continuously.
 Plain widget frames import component procedure slots without the component
 resource/timer store. Normal exit and failed frames close the guest session
 before host resources or bundle code are released. Hosted component slots retire

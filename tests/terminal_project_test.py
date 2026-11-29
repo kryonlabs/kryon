@@ -22,8 +22,9 @@ def run(command, directory):
     subprocess.run(command, cwd=directory, env=environment, check=True)
 
 
-def exercise(binary, directory, keys, expected):
+def exercise(binary, directory, keys, expected, marker=None):
     master, slave = pty.openpty()
+    transcript = bytearray()
     try:
         process = subprocess.Popen(
             [str(binary)], cwd=directory, stdin=slave, stdout=slave,
@@ -38,23 +39,32 @@ def exercise(binary, directory, keys, expected):
             readable, _, _ = select.select([master], [], [], 0.05)
             if readable:
                 output = os.read(master, 65536)
+                transcript.extend(output)
                 if b"\x1b[?1049h" in output:
                     break
             if process.poll() is not None:
                 raise AssertionError("terminal host exited before receiving input")
         else:
             raise AssertionError("terminal host did not enter interactive mode")
-        os.write(master, keys)
+        if keys is not None:
+            os.write(master, keys)
         while process.poll() is None and time.monotonic() < deadline:
             readable, _, _ = select.select([master], [], [], 0.05)
             if readable:
                 try:
-                    os.read(master, 65536)
+                    transcript.extend(os.read(master, 65536))
                 except OSError:
                     pass
         assert process.poll() is not None, "terminal host did not process input"
         stderr = process.stderr.read().decode(errors="replace")
         assert process.returncode == expected, (keys, process.returncode, stderr)
+        if marker is not None:
+            while select.select([master], [], [], 0)[0]:
+                try:
+                    transcript.extend(os.read(master, 65536))
+                except OSError:
+                    break
+            assert marker in transcript, (marker, transcript)
     finally:
         if process.poll() is None:
             process.terminate()
@@ -136,7 +146,44 @@ export function main(): s32 {
         exercise(binary, project, b"\x1b[1;5D", 51)
         exercise(binary, project, b"\x1b[3~", 52)
         exercise(binary, project, b"\x1bOD", 46)
-    print("Terminal TSX project: ASCII, UTF-8, escape, invalid input, and key codes passed")
+        (project / "src/app.tsx").write_text('''import * as App from "kryon/app";
+import { Compose, Current } from "kryon/component";
+import { Timer } from "kryon/component_lifecycle";
+import { Instance } from "kryon/component_types";
+import { Milliseconds } from "kryon/ClockLinux";
+import { Session } from "kryon/session";
+import { Text } from "kryon/tsx/text";
+import { WindowQuit } from "kryon/window";
+
+let scheduled: boolean = false;
+let fired: boolean = false;
+let disposed: boolean = false;
+
+function Wake(instance: Instance): void { fired = true; }
+function Cleanup(instance: Instance): void { disposed = true; }
+
+function Frame(frame: App.Frame): void {
+    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    Compose({session: session, component: "terminal-timer", key: {specified: false, value: u64(0)},
+        children: (): void => {
+            if (!scheduled) {
+                const token = Timer(Current(session), float64(Milliseconds()) / 1000 + 0.15, 0, Wake, Cleanup);
+                if (token.serial === u64(0)) { WindowQuit(); }
+                scheduled = true;
+            }
+            <Text session={session} props={{text: fired ? "Timer fired" : "Timer pending", bounds: frame.viewport}}/>;
+            if (fired) { WindowQuit(); }
+        }});
+}
+
+export function main(): s32 {
+    const result = App.Run({title: "terminal timer probe"}, Frame);
+    return result === s32(0) && fired && disposed ? s32(42) : s32(1);
+}
+''')
+        run([ZIRAN, "tool", "kryon", "build", "--profile", "tui"], project)
+        exercise(binary, project, None, 42, b"Timer fired")
+    print("Terminal TSX project: input, idle timer delivery, rendered state and cleanup passed")
 
 
 if __name__ == "__main__":
