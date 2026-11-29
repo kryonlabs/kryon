@@ -247,7 +247,6 @@ Draw :: (session: Session, props: Props, location := #caller_location) -> Avatar
     return result
 }
 
-#scope_export
 #program_export
 AvatarGroup :: (session: Session, props: AvatarGroupProps,
     names: []string) -> AvatarGroupResult {
@@ -323,6 +322,7 @@ AvatarGroup :: (session: Session, props: AvatarGroupProps,
     return result
 }
 
+#scope_export
 face_radius :: (size: float32, ring: float32) -> float32 {
     return (size + ring * 2.0) * 0.28
 }

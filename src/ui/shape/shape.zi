@@ -11,7 +11,6 @@ using Shape :: #import "shape_props";
         Draw :: (session: Session, props: Shape.Props) -> s32 {
         return LineHostedHost(session, props)
     }
-        #scope_export
     #program_export
     Circle :: (session: Session, props: Shape.CircleProps) -> s32 {
         return CircleHostedHost(session, props)
@@ -70,7 +69,6 @@ using Shape :: #import "shape_props";
         return node
     }
 
-        #scope_export
     #program_export
     Circle :: (session: Session, props: Shape.CircleProps) -> s32 {
         radius: float32 = props.radius

@@ -127,6 +127,7 @@ ListBoxMultiView :: (props: ListBoxMultiProps) -> ListBoxView {
 }
 
 #program_export
+#scope_package
 ListBoxViewStart :: (session: Session, view: ListBoxView, item_count: s32,
     multi: bool) -> ListBoxViewState {
     result: ListBoxViewState = .{.node = -1, .multi = multi, .bounds = view.bounds}
@@ -236,6 +237,7 @@ ListBoxViewStart :: (session: Session, view: ListBoxView, item_count: s32,
     return result
 }
 
+#scope_export
 #program_export
 ListBoxViewScroll :: (view: ListBoxViewState,
     scroll: s32) -> ListBoxViewState {
@@ -247,6 +249,7 @@ ListBoxViewScroll :: (view: ListBoxViewState,
 }
 
 #program_export
+#scope_package
 ListBoxRow :: (session: Session, view: ListBoxViewState, item: ListBoxItem,
     index: s32, selected: bool, disabled: bool,
     class_name: s32, id: s32) -> bool {
@@ -343,7 +346,6 @@ ListBoxViewFinish :: (session: Session, view: ListBoxViewState,
 
 // Selection and scroll are returned as values. Rows keep identity through
 // their keys and use the same retained pointer routing as other controls.
-#scope_package
 Draw :: (session: Session, props: PropsModule.Props,
     items: []ListBoxItem, location := #caller_location) -> ListBoxResult {
     site := TreeCallSite(session, location)
@@ -412,6 +414,7 @@ ListBoxMultiApply :: (selected: []bool, clicked: s32,
 // The borrowed selection slice is changed in place. Its length must match
 // items. The result carries anchor, scroll, count, and activation as values.
 #program_export
+#scope_package
 ListBoxMulti :: (session: Session, props: ListBoxMultiProps, items: []ListBoxItem,
     selected: []bool) -> ListBoxMultiResult {
     // A placing column places the list before it draws.

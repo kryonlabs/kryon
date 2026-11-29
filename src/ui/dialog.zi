@@ -37,6 +37,7 @@ DialogResult :: struct {
 }
 
 #program_export
+#scope_package
 Dialog :: (session: Session, props: DialogProps,
     choices: []ListBox.ListBoxItem) -> DialogResult {
     result: DialogResult

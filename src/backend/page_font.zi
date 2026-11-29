@@ -325,7 +325,7 @@ PageTextRunOldest :: () -> s32 {
 PageTextRunDrop :: (index: s32) {
     if page_text_runs[index].texture != 0 { PageTextureFree(page_text_runs[index].texture) }
     if page_text_runs[index].text_memory != null {
-        PageTextureRelease(page_text_runs[index].text_memory)
+        PageFontRunFree(page_text_runs[index].text_memory)
     }
     page_text_run_count -= 1
     page_text_runs[index] = page_text_runs[page_text_run_count]
@@ -421,11 +421,11 @@ PageTextRunTexture :: (face_id: s32, text: string, size: s32, weight: s32,
     }
     WebEnd(scope)
     if !ok {
-        if pixels != null { PageTextureRelease(cast(*void)pixels) }
+        if pixels != null { PageFontRunFree(cast(*void)pixels) }
         return -1
     }
     texture := PageTextureFromRgba(pixels, device_w, device_h)
-    PageTextureRelease(cast(*void)pixels)
+    PageFontRunFree(cast(*void)pixels)
     if texture == 0 { return -1 }
     if page_text_run_count >= PAGE_TEXT_RUN_MAX { PageTextRunDrop(PageTextRunOldest()) }
     while PageTextRunBytes() + cast(float64)device_w * cast(float64)device_h * 4.0 >

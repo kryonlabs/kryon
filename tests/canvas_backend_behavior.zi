@@ -194,6 +194,32 @@ CanvasTestText :: (face: s32, size: s32, zoom: float32, width: s32,
 CanvasInk :: struct { right: s32; ink: s64; signature: u64 }
 type_pixels: [921600]u8;
 
+TestCanvasSegments :: () -> bool {
+    for caps: cast(s32)0..1 {
+        BeginDrawing()
+        ClearBackground(.{255, 255, 255, 255})
+        PageGpuSegment(20.0, 20.0, 60.0, 60.0, 4.0, caps != 0, .{0, 0, 0, 255})
+        PageGpuSegment(100.0, 20.0, 60.0, 60.0, 4.0, caps != 0, .{0, 0, 0, 255})
+        EndDrawing()
+        width := PageGpuSurfaceWidth()
+        height := PageGpuSurfaceHeight()
+        if width <= 0 || height <= 0 || width * height * 4 > type_pixels.count ||
+        PageTextureRead(0, *type_pixels[0], cast(u32)(width * height * 4)) != 1 { return false }
+        density := PageDpi()
+        // Every interior point of each stroke must have ink, in both
+        // directions and with either cap style, at the actual display scale.
+        for step: cast(s32)1..7 {
+            offset := cast(float64)(step * 5)
+            y := cast(s32)((20.0 + offset) * density)
+            for side: cast(s32)0..1 {
+                x := cast(s32)((ifx side == 0 then 20.0 + offset else 100.0 - offset) * density)
+                if type_pixels[(y * width + x) * 4] > cast(u8)80 { return false }
+            }
+        }
+    }
+    return true
+}
+
 CanvasTypographyInk :: (value: string) -> CanvasInk {
     BeginDrawing()
     ClearBackground(.{255, 255, 255, 255})
@@ -288,6 +314,7 @@ main :: () -> s32 {
     CopyCString("Canvas Zi runtime", title[:])
     InitWindow(160, 120, *title[0])
     if !IsWindowReady() || GetScreenWidth() != 160 { return 1 }
+    if !TestCanvasSegments() { CanvasTestFail(51) }
     if !TestManagedCanvasImages() { return 50 }
     if !TestCanvasTypography() { return 49 }
     if !TestExternalFramePacing() { return 31 }

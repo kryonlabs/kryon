@@ -88,6 +88,7 @@ SwipeFeedbackProps :: struct {
 // Draw after the board. This is decorative: the SwipeArea keeps the press.
 // A faint base marks the contact's start; a glowing ball follows the finger,
 // staying within the base. Lifting removes the whole feedback.
+#scope_package
 SwipeFeedback :: (session: Session, props: SwipeFeedbackProps) {
     gesture := props.gesture
     if !gesture.down { return }
@@ -112,6 +113,7 @@ SwipeFeedback :: (session: Session, props: SwipeFeedbackProps) {
         .fill = Color.{255, 252, 236, 200}, .border = Color.{255, 255, 255, 240}, .radius = ball / 2.0})
 }
 
+#scope_export
 TOUCH_SLOTS :: 8
 
 TouchSlot :: struct {
@@ -194,7 +196,6 @@ Draw :: (session: Session, props: Props, location := #caller_location) -> Joysti
     return result
 }
 
-#scope_export
 SwipeArea :: (session: Session, props: SwipeAreaProps) -> SwipeAreaResult {
     result := SwipeAreaResult.{.swiped = -1, .lean = -1}
     slot := TouchSlotFor(props.key)

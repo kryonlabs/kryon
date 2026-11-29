@@ -14,14 +14,16 @@
 <body>
   <input id="kryon-ime" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocapitalize="off" spellcheck="false">
   <div id="canvas-frame"><canvas id="canvas" tabindex="0"></canvas></div>
-  <pre id="result">pending</pre>
+  <pre id="result" hidden>pending</pre>
   <script>
     var Module = {
       onExit: function(code) {
         document.getElementById("result").textContent = code === 0 ? "PASS" : "FAIL " + code;
+        document.getElementById("result").hidden = code === 0;
       },
       onAbort: function(reason) {
         document.getElementById("result").textContent = "ABORT " + reason;
+        document.getElementById("result").hidden = false;
       }
     };
   </script>

@@ -39,6 +39,20 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep remaining native widget and container composition helpers package-private;
+  typed TSX components call the same implementations, while checked native
+  measurement, policy and custom drawing APIs remain available.
+- Roll back failed managed-image allocations and uploads without publishing a
+  revision or release notification for an image that was never exposed.
+- Keep the browser canvas at the full viewport size without a visible startup
+  status line. Show failed exits and abort details when they occur.
+- Keep browser HTTP fixture URL views within each request's lifetime and compile
+  browser image checks against the shared native drawing types.
+- Draw complete GPU line segments with correct quad corners and centered butt
+  caps. Verify stroke interiors at three display scales, and keep font-run
+  allocations and the glyph-atlas fixture aligned with the current texture API.
+- Run hybrid portable frames through the native host lifecycle, retaining each
+  app's owned storage, locale and bundle until deterministic cleanup.
 - Remove the duplicate `kryon/tree_draw` import. Native hosts and custom drawing
   use `kryon/Frame`; application composition uses typed TSX components.
 - Fetch the website's exact locked compiler from its declared repository and

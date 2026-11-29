@@ -458,6 +458,7 @@ Theme :: #import "theme";
     // A retained press is routed after the previous tree commits. The next
     // submission consumes its activation and paints from the latest input state.
     #program_export
+    #scope_package
     SubmitButton :: (session: Session, props: Button.Props,
         parent_index: s32) -> s32 {
         key: u64 = props.key
@@ -547,7 +548,6 @@ Theme :: #import "theme";
         return 0
     }
 
-        #scope_package
         Draw :: (session: Session, props: Button.Props, location := #caller_location) -> s32 {
         site := TreeCallSite(session, location)
         defer { TreeCallSiteEnd(session, site) }

@@ -135,6 +135,7 @@ RouterSetRoute :: (props: RouterProps, state: RouterState,
 }
 
 #program_export
+#scope_package
 Router :: (session: Session, props: RouterProps, state: RouterState,
     routes: []RouterRoute, hash: string,
     base_path: string, route_version: s32) -> RouterResult {
@@ -192,6 +193,7 @@ Router :: (session: Session, props: RouterProps, state: RouterState,
     return result
 }
 
+#scope_export
 // Formats the URL effect into caller storage. A negative result means no URL
 // effect or insufficient capacity; the host may then push or replace it.
 #program_export

@@ -5,6 +5,8 @@ fake_texture_live: s32;
 fake_texture_bad_atlas: bool;
 
 fake_texture_updates: s32;
+fake_texture_widths: [32]s32;
+fake_texture_heights: [32]s32;
 
 PageTextureFromRgba :: (pixels: *u8, width: s32, height: s32) -> s32 {
     // A page for glyphs added on first use starts transparent.
@@ -15,14 +17,57 @@ PageTextureFromRgba :: (pixels: *u8, width: s32, height: s32) -> s32 {
         return 0
     }
     id: s32 = fake_texture_next
+    if id >= 32 { fake_texture_bad_atlas = true; return 0 }
     fake_texture_next += 1
     fake_texture_live += 1
+    fake_texture_widths[id] = width
+    fake_texture_heights[id] = height
     return id
 }
 
 PageTextureFree :: (id: s32) {
-    unused id
+    if id <= 0 || id >= 32 || fake_texture_widths[id] == 0 {
+        fake_texture_bad_atlas = true
+        return
+    }
+    fake_texture_widths[id] = 0
+    fake_texture_heights[id] = 0
     fake_texture_live -= 1
+}
+
+PageTextureWidthOf :: (id: s32) -> s32 {
+    if id <= 0 || id >= 32 { return 0 }
+    return fake_texture_widths[id]
+}
+
+PageTextureHeightOf :: (id: s32) -> s32 {
+    if id <= 0 || id >= 32 { return 0 }
+    return fake_texture_heights[id]
+}
+
+// This fixture checks glyph-atlas uploads. Whole-run GPU drawing belongs to
+// the real browser checks; an unexpected call here fails the fixture.
+PageDrawTexture :: (id: s32, sx: float64, sy: float64, sw: float64, sh: float64,
+    dx: float64, dy: float64, dw: float64, dh: float64, ox: float64, oy: float64,
+    rotation: float64, r: s32, g: s32, b: s32, a: s32, filter: s32) {
+    unused id
+    unused sx
+    unused sy
+    unused sw
+    unused sh
+    unused dx
+    unused dy
+    unused dw
+    unused dh
+    unused ox
+    unused oy
+    unused rotation
+    unused r
+    unused g
+    unused b
+    unused a
+    unused filter
+    fake_texture_bad_atlas = true
 }
 
 PageTextureUpdateRgba :: (id: s32, pixels: *u8, x: s32, y: s32, width: s32, height: s32) {

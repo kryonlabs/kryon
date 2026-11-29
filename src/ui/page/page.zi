@@ -92,7 +92,6 @@ Draw :: (session: Session, props: PropsModule.Props, location := #caller_locatio
     return result
 }
 
-#scope_export
 #program_export
 Section :: (session: Session, props: SectionProps) -> SectionResult {
     result: SectionResult

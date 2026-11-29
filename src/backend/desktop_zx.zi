@@ -12,8 +12,11 @@
 #import "drawing_props"
 #import "program_title"
 #import "vec"
+#import "option"
 #import "file_linux"
 #import "bundle_media"
+#import "app_files"
+#import "app_local"
 #import "bundle_app"
 Video :: #import "video_linux";
 Bitmaps :: #import "bitmap_image";
@@ -75,6 +78,11 @@ Player :: struct {
     guest: Native.State
     guest_path: [4096]u8
     guest_argv: [1]*u8
+    // App-context services for a UI-loop bundle that also declares the
+    // app_context package: private documents under the app storage root.
+    local: AppLocal
+    local_directory: string
+    local_open: bool
 }
 
 Names :: #import "bundle_names";
@@ -93,11 +101,92 @@ BindGuestHost :: (player: *Player, bundle: *void, path: string) -> bool {
     return true
 }
 
+// Whether the bundle declares any capability of PACKAGE, such as the
+// frames_zx loop or app_context services.
+DeclaresPackage :: (bundle: *void, package: string) -> bool {
+    for index: 0..cast(s64)BundleCapabilities(bundle) - 1 {
+        if ModuleName(TextFromCString(BundleCapabilityModuleName(bundle, cast(u64)index)), package) {
+            return true
+        }
+    }
+    return false
+}
+
+// Lowercases a program name into app-id characters. Other characters and
+// their runs become one dot; leading and trailing dots disappear.
+AppStorageId :: (name: string) -> string {
+    bytes: Vec(u8)
+    at_dot := true
+    solid := 0
+    for byte: name {
+        lower := byte
+        if byte >= cast(u8)65 && byte <= cast(u8)90 { lower = byte + cast(u8)32 }
+        if (lower >= cast(u8)97 && lower <= cast(u8)122) ||
+        (lower >= cast(u8)48 && lower <= cast(u8)57) ||
+        lower == cast(u8)45 || lower == cast(u8)95 || lower == cast(u8)46 {
+            unused VecPush(bytes, lower)
+            at_dot = lower == cast(u8)46
+            if !at_dot { solid = bytes.count }
+        } else if !at_dot {
+            unused VecPush(bytes, cast(u8)46)
+            at_dot = true
+        }
+    }
+    // A separator run may only leave trailing dots behind.
+    while bytes.count > solid { unused VecPop(bytes) }
+    if bytes.count == 0 || bytes.count >= 128 {
+        VecFree(bytes)
+        return ""
+    }
+    return BuilderFinish(bytes)
+}
+
+// A UI-loop bundle that declares app_context services keeps private
+// documents like hosted apps do: KRYON_APP_DATA, else the XDG or Home kryon
+// apps root, in the folder named after the program title.
+PlayerPrepareLocal :: (player: *Player, bundle: *void, bundle_path: string) -> bool {
+    if player.local_open { return true }
+    root := BundleAppDataRoot()
+    defer { AppFileFree(root) }
+    if root.count == 0 {
+        print("zx: no private document root is available\n")
+        return false
+    }
+    folder := AppStorageId(ProgramTitle())
+    if folder.count == 0 {
+        folder = AppStorageId(ProgramStem(bundle_path))
+    }
+    defer { AppFileFree(folder) }
+    if folder.count == 0 {
+        print("zx: could not name the app document folder\n")
+        return false
+    }
+    bytes: Vec(u8)
+    BuilderPrint(*bytes, "%/%", root, folder)
+    directory := BuilderFinish(bytes)
+    locale := BundleAppEnvironment("LANG")
+    if locale.count >= 2 { locale = locale[:2] } else { locale = "en" }
+    if !AppFilesOpen(*player.local.files, directory) {
+        player.local.files = AppFiles.{}
+        print("zx: could not open the app document folder %\n", directory)
+        AppFileFree(directory)
+        return false
+    }
+    player.local.bundle = bundle
+    player.local.locale = locale
+    player.local_directory = directory
+    player.local_open = true
+    return true
+}
+
 #load "bundle_player_shared.zi";
 
 Supported :: (module: string, function: string) -> bool {
     if Native.Provides(module, function) { return true }
     if ModuleName(module, "clock") { return function == "ClockMillisecondsHost" }
+    // App-context services from a UI-loop bundle are answered by the same
+    // local document provider hosted apps receive.
+    if ModuleName(module, "app_context") { return AppLocalAllows(null, function) }
     if ModuleName(module, "video") {
         return function == "VideoOpenHost" || function == "VideoPauseHost" || function == "VideoStopHost" ||
         function == "VideoStateHost" || function == "VideoPositionHost" || function == "VideoDurationHost" ||
@@ -180,6 +269,11 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
     result.kind = HostVoid
     if Native.Provides(module, function) {
         return Native.Call(*player.guest, module, function, args, count, result)
+    }
+    if ModuleName(module, "app_context") {
+        if !player.local_open { return 0 }
+        return AppLocalCall(cast(*void)(*player.local), module_name, function_name,
+            args, count, result)
     }
     if ModuleName(module, "media") {
         #if OS == .LINUX {
@@ -636,6 +730,16 @@ Reload :: (pointer: string, current: *Watch.Release, bundle: **void,
     }
     replacement := OpenBundle(*candidate.path[0])
     if replacement == null { return }
+    // The replacement must keep the running provider contract: a bundle that
+    // newly declares app_context services would have those calls answered
+    // with silent failures, and dropping the package would leave an open
+    // provider that nothing declares. The watch keeps the current instance;
+    // a restart picks the change up through the normal startup path.
+    if DeclaresPackage(replacement, "app_context") != player.local_open {
+        print("zx: reload skipped because the replacement changed the app_context contract\n")
+        CloseBundle(replacement)
+        return
+    }
     temporary: [4096]u8
     replacement_assets: string
     if BundleAssets(replacement) > cast(u64)0 {
@@ -740,6 +844,7 @@ Reload :: (pointer: string, current: *Watch.Release, bundle: **void,
     player.media = replacement_media
     replacement_media = BundleMedia.{}
     instance.* = prepared
+    if player.local_open { player.local.bundle = replacement }
     VecFree(player.guest.answer)
     player.guest = candidate_guest
     unused CopyCString(candidate_path_text, player.guest_path[:])
@@ -754,7 +859,9 @@ RunPath :: (bundle_path: string, bundle_name: *u8, check: bool, grants: []HostBi
     watch := pointer_path != ""
     bundle := OpenBundle(bundle_name)
     if bundle == null { return 1 }
-    hosted := BundleIsApp(bundle)
+    // A UI-loop bundle that also declares app_context services runs its own
+    // frames_zx loop below; only pure app bundles take the hosted lifecycle.
+    hosted := BundleIsApp(bundle) && !DeclaresPackage(bundle, "frames_zx")
     window_only := WindowBundles.WindowBundle(bundle)
     if grants.count != 0 && window_only && !hosted {
         CloseBundle(bundle)
@@ -890,6 +997,16 @@ RunFrameBundle :: (bundle_path: string, opened_bundle: *void, check: bool,
     player: Player
     player.media.bundle = bundle
     player.watch_path = pointer_path
+    defer {
+        if player.local_open {
+            AppFilesClose(*player.local.files)
+            AppFileFree(player.local.read_value)
+            AppFileFree(player.local_directory)
+            player.local = AppLocal.{}
+            player.local_directory = ""
+            player.local_open = false
+        }
+    }
     if !check && !BindGuestHost(*player, bundle, bundle_path) {
         VecFree(player.guest.answer)
         return 1
@@ -900,6 +1017,13 @@ RunFrameBundle :: (bundle_path: string, opened_bundle: *void, check: bool,
         return ifx ok then 0 else 1
     }
     if !ok {
+        BundleMediaClose(*player.media)
+        VecFree(player.guest.answer)
+        return 1
+    }
+    if DeclaresPackage(bundle, "app_context") &&
+    !PlayerPrepareLocal(*player, bundle, bundle_path) {
+        CloseBundleInstance(instance)
         BundleMediaClose(*player.media)
         VecFree(player.guest.answer)
         return 1

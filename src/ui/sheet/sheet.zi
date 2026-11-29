@@ -234,15 +234,18 @@ SheetHostedReply :: struct {
     sheet_host_api :: #system_library "host_api";
     SheetBeginHostedHost :: (session: Session, props: Sheet.Props, state: SheetState) -> SheetHostedReply #foreign sheet_host_api;
     #program_export
+    #scope_package
     SheetBegin :: (session: Session, props: Sheet.Props,
     state: *SheetState) -> SheetResult {
         reply := SheetBeginHostedHost(session, props, state.*)
         state.* = reply.state
         return reply.result
     }
+    #scope_export
 } else {
     #import "paint_queue"
     #program_export
+    #scope_package
     SheetBegin :: (session: Session, props: Sheet.Props,
     state: *SheetState) -> SheetResult { return SheetBeginCore(session, props, state, true) }
     #program_export
@@ -328,15 +331,18 @@ SheetBeginCore :: (session: Session, props: Sheet.Props,
     if !TreePushScope(session, result.content_node) { return result }
     return result
 }
+#scope_export
 }
 
 
 #if #defined(KRYON_HOSTED_UI) {
     SheetEndHostedHost :: (session: Session) -> bool #foreign sheet_host_api;
     #program_export
+    #scope_package
     SheetEnd :: (session: Session) -> bool { return SheetEndHostedHost(session) }
 } else {
 #program_export
+#scope_package
 SheetEnd :: (session: Session) -> bool {
     if !TreePopScope(session) { return false }
     if !TreePopScope(session) { return false }

@@ -31,9 +31,11 @@ layout_host :: #system_library "host_api";
 GroupHostedHost :: (session: Session, props: PropsModule.Props) -> LayoutContainer #foreign layout_host;
 
 #program_export
+#scope_package
 Group :: (session: Session, props: PropsModule.Props) -> LayoutContainer {
     return GroupHostedHost(session, props)
 }
+#scope_export
 }
 
 #if !#defined(KRYON_HOSTED_UI) {
@@ -430,6 +432,7 @@ LayoutParentBounds :: (session: Session, inset_sections: bool = false) -> Rectan
 // With `own`, the container takes that face's padding, gap and paint and no
 // CSS of its own (see Box).
 #program_export
+#scope_package
 ContainerFor :: (session: Session, props: PropsModule.Props,
     kind: s32, own: *StyleData = null) -> LayoutContainer {
     result: LayoutContainer = .{.node = -1, .kind = kind, .bounds = props.bounds}
@@ -492,6 +495,7 @@ ContainerFor :: (session: Session, props: PropsModule.Props,
 
 // The slot a parent places: the border box plus its margins. An `auto`
 // inline margin asks for the parent's whole inner width.
+#scope_export
 LayoutMarginSlot :: (bounds: Rectangle, box: StyleBoxData, available: float32) -> Rectangle {
     slot := bounds
     slot.width += LayoutMargin(box, .StyleBoxMarginLeft, box.margin_left) +
@@ -527,6 +531,7 @@ LayoutBoxInSlot :: (placed: Rectangle, bounds: Rectangle, box: StyleBoxData) -> 
     return inner
 }
 
+#scope_package
 OpenContainer :: (session: Session, props: PropsModule.Props,
     result: LayoutContainer, box: StyleBoxData, available: float32,
     content_sized: bool = false, face: StyleData = StyleData.{}, own_face: bool = false) -> LayoutContainer {
@@ -581,6 +586,7 @@ OpenContainer :: (session: Session, props: PropsModule.Props,
     return result
 }
 
+#scope_export
 EmptyFlexItems :: () -> []FlexItem {
     items: []FlexItem
     return items
@@ -654,6 +660,7 @@ ResolveLayoutFlexItem :: (item: FlexItem) -> FlexItem {
     return item
 }
 
+#scope_package
 MeasuredFlex :: (session: Session, props: PropsModule.Props, kind: s32,
     items: []FlexItem, boxes: []FlexPlacement) -> LayoutContainer {
     result: LayoutContainer = .{.node = -1, .kind = kind, .bounds = props.bounds}
@@ -736,6 +743,7 @@ Flow :: (session: Session, props: PropsModule.Props) -> LayoutContainer {
     return result
 }
 
+#scope_export
 // The next child this grid places takes `span` tracks; -1 is the whole row,
 // as CSS `grid-column: 1 / -1`.
 #program_export
@@ -753,7 +761,6 @@ Stack :: (session: Session, props: PropsModule.Props) -> LayoutContainer {
     return result
 }
 
-#scope_export
 #program_export
 Group :: (session: Session, props: PropsModule.Props) -> LayoutContainer {
     return ContainerFor(session, props, WidgetKindGroup)
@@ -767,6 +774,7 @@ Screen :: (session: Session, props: PropsModule.Props) -> LayoutContainer {
     return ContainerFor(session, props, WidgetKindGroup)
 }
 
+#scope_export
 EmptyGridItems :: () -> []GridItem {
     items: []GridItem
     return items
@@ -800,6 +808,7 @@ LayoutGridChildWidth :: (session: Session, index: s32) -> float32 {
 }
 
 #program_export
+#scope_package
 Grid :: (session: Session, props: GridProps, items: []GridItem = EmptyGridItems(),
     item_bounds: []Rectangle = EmptyGridBounds()) -> GridResult {
     scope: PropsModule.Props = .{.key = props.key, .id = props.id, .class_name = props.class_name}
@@ -866,6 +875,7 @@ Grid :: (session: Session, props: GridProps, items: []GridItem = EmptyGridItems(
 }
 
 #program_export
+#scope_export
 CenteredBandsFor :: (bounds: Rectangle, width: float32) -> BehaviorModule.CenteredBands {
     return BehaviorModule.LayoutCenteredBands(bounds, width)
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build an application from TSX with the Canvas2D profile and load it."""
+"""Build a TSX Canvas GPU project and check its page, viewport and exit."""
 
-from toolchain import JS_RUNTIME, pinned, kryon_only
+from toolchain import pinned, kryon_only
+from cursor_browser import Browser
 
 import os
 from pathlib import Path
@@ -61,6 +62,19 @@ export function main(): s32 { return App.Run({title: "canvas probe"}, Frame); }
     assert "<title>canvas_probe</title>" in output.read_text(errors="replace"), "page is not named after the program"
     assert (project / "build/generated/web/ir/app.zir").is_file(), "the page has no generated program entry"
     assert (project / "build/generated/web/c/app.c").is_file(), "the page has no generated program C"
-    run([JS_RUNTIME, ROOT / "tests/canvas_backend_browser.mjs",
-         output.as_uri(), project / "browser-profile"], project)
-print("Canvas TSX project: manifest, saved IR, generated C, Emscripten page, and browser exit passed")
+    # Chromium's temporary Unix socket needs a short path outside the build tree.
+    with tempfile.TemporaryDirectory(prefix="canvas-browser-") as profile:
+        browser = Browser(Path(profile))
+        try:
+            browser.open(output)
+            browser.until('document.getElementById("result")?.textContent === "PASS"', "native app exit")
+            viewport = browser.evaluate('''(() => {
+                const canvas = document.getElementById("canvas"), bounds = canvas.getBoundingClientRect();
+                return [canvas.width, canvas.height, bounds.x, bounds.y, bounds.width, bounds.height,
+                    innerWidth, innerHeight, document.documentElement.scrollHeight,
+                    document.getElementById("result").hidden];
+            })()''')
+            assert viewport == [1280, 480, 0, 0, 640, 240, 640, 240, 240, True], viewport
+        finally:
+            browser.close()
+print("Canvas TSX project: manifest, saved IR, generated C, full viewport and browser exit passed")

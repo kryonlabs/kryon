@@ -95,7 +95,8 @@ BitmapPublish :: (at: s32) {
 BitmapDrop :: (at: s32) {
     item := *bitmap_images[at]
     if item.image.id == cast(u32)0 { return }
-    if bitmap_release_notice != null { bitmap_release_notice(item.image.id) }
+    published := item.revision != cast(u64)0
+    if published && bitmap_release_notice != null { bitmap_release_notice(item.image.id) }
     if item.provider_id != cast(u32)0 && bitmap_free != null { bitmap_free(item.provider_id) }
     if item.native_texture != 0 && item.native_free != null {
         item.native_free(item.native_texture, item.native_written, item.native_sampled)
@@ -106,7 +107,7 @@ BitmapDrop :: (at: s32) {
     VecFree(item.pixels); VecFree(item.premultiplied)
     item.image = .{}; item.owner_slot = 0; item.owner_epoch = 0
     item.provider_id = 0
-    BitmapPublish(at)
+    if published { BitmapPublish(at) }
 }
 BitmapDisposeStoredOwner :: (slot: s32, epoch: u64) {
     for at: cast(s32)0..BITMAP_IMAGE_LIMIT - 1 {
@@ -173,6 +174,9 @@ BitmapAllocateOwned :: (slot: s32, epoch: u64, width: s32, height: s32, required
         required > BITMAP_IMAGE_SESSION_BUDGET - owner_bytes { return -1 }
     item := *bitmap_images[free_slot]
     item.image = Texture2D.{bitmap_next_id | cast(u32)BITMAP_IMAGE_TAG, width, height, 1, 7}
+    // A reserved slot is not visible until its pixels or GPU storage publish.
+    // Failed allocation/upload cleanup must not invalidate retained frames.
+    item.revision = 0
     bitmap_next_id += cast(u32)1
     item.owner_slot = slot; item.owner_epoch = epoch; item.bytes = required
     bitmap_bytes += required

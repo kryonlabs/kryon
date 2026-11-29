@@ -11,7 +11,6 @@ using Overlay :: #import "overlay_props";
         props: Overlay.Props) -> Overlay.DismissibleOverlayResult {
         return DismissibleOverlayHostedHost(session, props)
     }
-        #scope_export
     #program_export
     Popup :: (session: Session, props: Overlay.PopupProps) -> Overlay.PopupResult {
         return PopupHostedHost(session, props)
@@ -111,7 +110,6 @@ Draw :: (session: Session, props: Overlay.Props, location := #caller_location) -
 // it saw: one since then that landed outside it closes it, and that press
 // still reaches whatever it landed on. A popup that just opened has seen
 // every press so far.
-#scope_export
 #program_export
 Popup :: (session: Session, props: Overlay.PopupProps) -> Overlay.PopupResult {
     result: Overlay.PopupResult

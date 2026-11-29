@@ -9,6 +9,7 @@ Text :: #import "text";
 using SemanticKind;
 
 #program_export
+#scope_package
 Heading :: (session: Session, props: HeadingProps) {
     text: Text.Props
     text.bounds = props.bounds

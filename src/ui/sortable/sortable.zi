@@ -13,6 +13,7 @@ Press :: #import "press";
 // A pressable row: a tap clicks it, and a mouse drag or a touch hold lifts
 // it. Give every row its own key. Draw the row's face after this, and the
 // lifted row last, at Lifted.
+#scope_package
 Item :: (session: Session, state: *State, props: ItemProps) -> ItemResult {
     lifted := state.active && state.row == props.row && state.lifted
     press := Press.Draw(session, Press.Props.{.key = props.key, .id = props.id, .bounds = props.bounds,
