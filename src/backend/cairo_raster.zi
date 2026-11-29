@@ -87,6 +87,7 @@ Save :: (paint: *void) #foreign cairo_library "cairo_save";
 Restore :: (paint: *void) #foreign cairo_library "cairo_restore";
 SetSourceRGBA :: (paint: *void, red: float64, green: float64,
     blue: float64, alpha: float64) #foreign cairo_library "cairo_set_source_rgba";
+SetSourceSurface :: (paint: *void, surface: *void, x: float64, y: float64) #foreign cairo_library "cairo_set_source_surface";
 GetSource :: (paint: *void) -> *void #foreign cairo_library "cairo_get_source";
 PatternFilter :: (pattern: *void, filter: s32) #foreign cairo_library "cairo_pattern_set_filter";
 CAIRO_FILTER_GOOD :: 1
@@ -614,6 +615,11 @@ image_bytes: s64;
 image_frame: u64;
 CAIRO_IMAGE_IDLE_FRAMES :: 240;
 CAIRO_IMAGE_CACHE_BYTES :: 50331648;
+// Authoring masters can dwarf the window; cap decoded sides so one oversized
+// asset cannot pin tens of MiB of RGBA the frame never shows.
+CAIRO_IMAGE_MAX_SIDE :: 2048;
+// Freed decoded bytes often stay resident in libc arena pages; hand them back.
+MallocTrim :: (pad: s64) -> s32 #foreign libc "malloc_trim";
 
 // File pictures arrive with the first picture a program asks the size of:
 // every widget that draws one lays it out from its size first (see
@@ -1453,7 +1459,10 @@ CairoReleaseIdleImages :: () {
             removed = true
         }
     }
-    if removed { PaintResourcesChanged() }
+    if removed {
+        PaintResourcesChanged()
+        MallocTrim(0)
+    }
 }
 
 #program_export
@@ -1503,6 +1512,41 @@ RasterInvalidateImagesIn :: (folder: string) -> s32 {
     }
     if removed > 0 { PaintResourcesChanged() }
     return removed
+}
+
+// Uniformly cap a decoded picture's longest side. Aspect ratio and the
+// smooth-copy pipeline stay untouched; cache accounting then reflects the
+// smaller surface.
+CairoCapImageSide :: (image: *void) -> *void {
+    width := ImageSurfaceWidth(image)
+    height := ImageSurfaceHeight(image)
+    longest := width
+    if height > width { longest = height }
+    if longest <= CAIRO_IMAGE_MAX_SIDE { return image }
+    scale := cast(float64)CAIRO_IMAGE_MAX_SIDE / cast(float64)longest
+    new_width := cast(s32)(cast(float64)width * scale)
+    new_height := cast(s32)(cast(float64)height * scale)
+    if new_width < 1 || new_height < 1 { return image }
+    smaller := ImageSurfaceCreate(0, new_width, new_height)
+    if smaller == null || SurfaceStatus(smaller) != 0 {
+        if smaller != null {
+            SurfaceDestroy(smaller)
+        }
+        return image
+    }
+    cr := Create(smaller)
+    if cr == null {
+        SurfaceDestroy(smaller)
+        return image
+    }
+    Scale(cr, scale, scale)
+    SetSourceSurface(cr, image, 0.0, 0.0)
+    PatternFilter(GetSource(cr), CAIRO_FILTER_GOOD)
+    Paint(cr)
+    Destroy(cr)
+    SurfaceMarkDirty(smaller)
+    SurfaceDestroy(image)
+    return smaller
 }
 
 LoadPNG :: (original_path: string) -> *void {
@@ -1565,6 +1609,7 @@ LoadPNG :: (original_path: string) -> *void {
         SurfaceDestroy(image)
         return null
     }
+    image = CairoCapImageSide(image)
     bytes := cast(s64)ImageSurfaceStride(image) * cast(s64)ImageSurfaceHeight(image)
     slot: s32 = -1
     while slot < 0 || image_bytes + bytes > CAIRO_IMAGE_CACHE_BYTES {
