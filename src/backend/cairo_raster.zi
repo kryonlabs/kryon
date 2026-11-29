@@ -24,6 +24,9 @@ raster_text_close: RasterRelease;
 raster_smooth_pump: RasterPump;
 raster_smooth_wait: RasterPump;
 raster_smooth_close: RasterRelease;
+// Idle picture release: registered with the decoders, so a program that
+// draws no file pictures carries neither them nor the release pass.
+raster_idle_release: RasterRelease;
 // Run when a smooth copy finishes on another thread; it must only wake.
 RasterWake :: #type (argument: *void) #c_call;
 raster_wake: RasterWake;
@@ -515,6 +518,7 @@ CachedImage :: struct {
     source_length: s32
     image: *void
     used: u64
+    used_frame: u64
     bytes: s64
     serial: u64
 }
@@ -603,6 +607,13 @@ ScaledImageFor :: (image: *void, source: Rectangle, destination: Rectangle, snap
 }
 image_clock: u64;
 image_bytes: s64;
+// Composed frames, so a picture no recent frame asked for can release its
+// decoded bytes: about twelve seconds idle at a 60 Hz display. The next
+// frame that draws it decodes it again. A screen the app left behind then
+// stops keeping its pictures resident, ahead of the total budget below.
+image_frame: u64;
+CAIRO_IMAGE_IDLE_FRAMES :: 720;
+CAIRO_IMAGE_CACHE_BYTES :: 100663296;
 
 // File pictures arrive with the first picture a program asks the size of:
 // every widget that draws one lays it out from its size first (see
@@ -617,6 +628,7 @@ raster_picture_smooth: RasterPictureSmooth;
 CairoUsePictures :: () {
     raster_picture_load = LoadPNG
     raster_picture_smooth = ScaledImageFor
+    raster_idle_release = CairoReleaseIdleImages
 }
 // A file picture once pictures are in use; a managed one always.
 CairoPictureFor :: (asset_path: string, texture_id: u32) -> *void {
@@ -849,6 +861,8 @@ SetRasterBackgroundColor :: (color: u32) {
 
 #program_export
 BeginRasterFrame :: (retain: bool = false) {
+    image_frame += 1
+    if raster_idle_release != null { raster_idle_release() }
     if raster_smooth_pump != null { unused raster_smooth_pump() }
     raster_appearance = .{}
     frame_pending = true
@@ -1424,6 +1438,24 @@ CairoImageInFolder :: (path: string, folder: string) -> bool {
     folder[length - 1] == cast(u8)92 || path[length] == cast(u8)47 || path[length] == cast(u8)92
 }
 
+// Release decoded pictures that recent frames stopped asking for, so an
+// idle screen returns its picture memory instead of keeping every screen
+// the app visited. CairoForgetCachedImage also drops the picture's smooth
+// copies, and the smooth worker holds its own copy of source pixels, so a
+// copy in flight is unaffected.
+CairoReleaseIdleImages :: () {
+    if image_frame <= CAIRO_IMAGE_IDLE_FRAMES { return }
+    stale := image_frame - CAIRO_IMAGE_IDLE_FRAMES
+    removed: bool
+    for i: cast(s32)0..127 {
+        if cached_images[i].image != null && cached_images[i].used_frame <= stale {
+            CairoForgetCachedImage(i)
+            removed = true
+        }
+    }
+    if removed { PaintResourcesChanged() }
+}
+
 #program_export
 RasterInvalidateImages :: () -> s32 {
     removed: s32
@@ -1494,6 +1526,7 @@ LoadPNG :: (original_path: string) -> *void {
         if cached.image == null || cached.length != length { continue }
         if TextView(cached.path[:length]) == asset_path {
             cached.used = image_clock
+            cached.used_frame = image_frame
             return cached.image
         }
     }
@@ -1534,13 +1567,13 @@ LoadPNG :: (original_path: string) -> *void {
     }
     bytes := cast(s64)ImageSurfaceStride(image) * cast(s64)ImageSurfaceHeight(image)
     slot: s32 = -1
-    while slot < 0 || image_bytes + bytes > 268435456 {
+    while slot < 0 || image_bytes + bytes > CAIRO_IMAGE_CACHE_BYTES {
         oldest: s32 = -1
         for i: 0..127 {
             if cached_images[i].image == null { if slot < 0 { slot = cast(s32)i }; continue }
             if oldest < 0 || cached_images[i].used < cached_images[oldest].used { oldest = cast(s32)i }
         }
-        if slot >= 0 && image_bytes + bytes <= 268435456 { break }
+        if slot >= 0 && image_bytes + bytes <= CAIRO_IMAGE_CACHE_BYTES { break }
         if oldest < 0 { SurfaceDestroy(image); return null }
         CairoForgetCachedImage(oldest)
         if slot < 0 { slot = oldest }
@@ -1550,6 +1583,7 @@ LoadPNG :: (original_path: string) -> *void {
         cached_images[slot].source_length = cast(s32)original_path.count
     }
     cached_images[slot].image = image; cached_images[slot].used = image_clock; cached_images[slot].bytes = bytes
+    cached_images[slot].used_frame = image_frame
     image_serial += 1; cached_images[slot].serial = image_serial
     image_bytes += bytes
     return image
