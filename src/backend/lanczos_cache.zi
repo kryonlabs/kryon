@@ -18,8 +18,8 @@ Resample :: #import "std/resample"
 // session's bytes.
 LANCZOS_SIDE_LIMIT :: 4096
 LANCZOS_PIXEL_LIMIT :: 4194304
-LANCZOS_BYTE_LIMIT :: 67108864
-LANCZOS_SESSION_BYTE_LIMIT :: 33554432
+LANCZOS_BYTE_LIMIT :: 33554432
+LANCZOS_SESSION_BYTE_LIMIT :: 16777216
 // The largest source region one copy reads.
 LANCZOS_SOURCE_PIXEL_LIMIT :: 16777216
 // A tiled atlas can use many small regions at several device-pixel sizes.

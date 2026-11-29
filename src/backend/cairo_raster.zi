@@ -608,12 +608,12 @@ ScaledImageFor :: (image: *void, source: Rectangle, destination: Rectangle, snap
 image_clock: u64;
 image_bytes: s64;
 // Composed frames, so a picture no recent frame asked for can release its
-// decoded bytes: about twelve seconds idle at a 60 Hz display. The next
+// decoded bytes: about four seconds idle at a 60 Hz display. The next
 // frame that draws it decodes it again. A screen the app left behind then
 // stops keeping its pictures resident, ahead of the total budget below.
 image_frame: u64;
-CAIRO_IMAGE_IDLE_FRAMES :: 720;
-CAIRO_IMAGE_CACHE_BYTES :: 100663296;
+CAIRO_IMAGE_IDLE_FRAMES :: 240;
+CAIRO_IMAGE_CACHE_BYTES :: 50331648;
 
 // File pictures arrive with the first picture a program asks the size of:
 // every widget that draws one lays it out from its size first (see
