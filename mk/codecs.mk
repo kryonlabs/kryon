@@ -4,6 +4,7 @@ KRYON_CODEC_RULES := 1
 CODEC_CC ?= $(CC)
 CODEC_JOBS ?= 4
 CODEC_HOST_OS := $(shell uname -s)
+KRYON_BUILD_HELPER ?= $(or $(ZIRAN),$(ZIRAN_BIN),ziran) run --target=c --root "$(KRYON_DIR)/scripts" "$(KRYON_DIR)/scripts/project_build.zi" --
 WEBP_CFLAGS ?= -O2
 .SECONDEXPANSION:
 # Package-owned decoder recipes keep Kryon's existing archive paths.
@@ -41,14 +42,14 @@ codec-archives: $(CODEC_ARCHIVES)
 # A suite can resolve the live packages first and installed immutable packages
 # later. Track source identities independently of their file timestamps.
 $(OPUS_BUILD)/kryon-config.json: codec-config-force
-	@python3 $(KRYON_DIR)/scripts/codec_configure.py "$(OPUS_BUILD)" \
+	@$(KRYON_BUILD_HELPER) codec-config "$(OPUS_BUILD)" \
 		"source=$(AUDIO_CODEC_PACKAGE)/native" "compiler=$(CODEC_CC)" \
 		"opus=$(OPUS_PACKAGE)" "samplerate=$(SAMPLERATE_PACKAGE)"
 $(WEBP_BUILD)/kryon-config.json: codec-config-force
-	@python3 $(KRYON_DIR)/scripts/codec_configure.py "$(WEBP_BUILD)" \
+	@$(KRYON_BUILD_HELPER) codec-config "$(WEBP_BUILD)" \
 		"source=$(KRYON_DIR)/cmake/webp" "compiler=$(CODEC_CC)" \
 		"webp=$(WEBP_PACKAGE)" "package=$(WEBP_CODEC_PACKAGE)" "flags=$(WEBP_CFLAGS)"
-$(OPUS_A): $$(OPUS_INPUTS) $(OPUS_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/codec_configure.py
+$(OPUS_A): $$(OPUS_INPUTS) $(OPUS_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/project_build.zi
 	cmake -S $(AUDIO_CODEC_PACKAGE)/native -B $(OPUS_BUILD) -DOPUS_DIR="$(OPUS_PACKAGE)" \
 		-DSAMPLERATE_DIR="$(SAMPLERATE_PACKAGE)" -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$(CODEC_CC)"
@@ -57,7 +58,7 @@ $(OPUS_A): $$(OPUS_INPUTS) $(OPUS_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/
 
 # `command` runs cmake through the shell: GNU Make 4.3's own search stops at the
 # cmake folder Emscripten puts on PATH and fails with Permission denied.
-$(WEBP_A): $$(WEBP_INPUTS) $(WEBP_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/codec_configure.py
+$(WEBP_A): $$(WEBP_INPUTS) $(WEBP_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/project_build.zi
 	@test -n "$(WEBP_PACKAGE)" && test -f "$(WEBP_PACKAGE)/src/demux/anim_decode.c" || { echo "Run ziran fetch; Kryon needs the locked libwebp source package" >&2; exit 1; }
 	cmake -S $(KRYON_DIR)/cmake/webp -B $(WEBP_BUILD) -DWEBP_DIR="$(WEBP_PACKAGE)" \
 		-DKRYON_WEBP_PACKAGE_DIR="$(WEBP_CODEC_PACKAGE)" \
@@ -69,10 +70,10 @@ $(WEBP_A): $$(WEBP_INPUTS) $(WEBP_BUILD)/kryon-config.json $(KRYON_DIR)/scripts/
 # Always check freshness inside the build-directory lock. Downstream make
 # processes can share this directory even when their project roots differ.
 $(AVIF_BUILD)/kryon-built: codec-config-force
-	python3 $(KRYON_DIR)/scripts/build_avif.py "$(AVIF_BUILD)" --jobs "$(CODEC_JOBS)" \
+	$(KRYON_BUILD_HELPER) avif-build "$(AVIF_BUILD)" --jobs "$(CODEC_JOBS)" \
 		--archive "$(AVIF_A)" --aom-archive "$(AOM_A)" \
 		$(if $(filter Linux,$(CODEC_HOST_OS)),--shared-library "$(AVIF_SO)") \
-		$(foreach source,$(AVIF_INPUTS) $(KRYON_DIR)/scripts/codec_configure.py $(KRYON_DIR)/scripts/build_avif.py,--input "$(source)") \
+		$(foreach source,$(AVIF_INPUTS) $(KRYON_DIR)/scripts/project_build.zi,--input "$(source)") \
 		"source=$(KRYON_DIR)/cmake/avif" "compiler=$(CODEC_CC)" \
 		"avif=$(AVIF_PACKAGE)" "aom=$(AOM_PACKAGE)" \
 		"dav1d=$(DAV1D_PACKAGE)" "package=$(AVIF_CODEC_PACKAGE)"
@@ -85,10 +86,10 @@ $(AVIF_A) $(AOM_A) $(AVIF_SO): $(AVIF_BUILD)/kryon-built
 decoder-archives: $(WEBP_A) $(AVIF_DECODER_A) $(OPUS_A) $(if $(filter Linux,$(CODEC_HOST_OS)),$(AVIF_DECODER_SO))
 
 $(AVIF_DECODER_BUILD)/kryon-built: codec-config-force
-	python3 $(KRYON_DIR)/scripts/build_avif.py "$(AVIF_DECODER_BUILD)" --jobs "$(CODEC_JOBS)" \
+	$(KRYON_BUILD_HELPER) avif-build "$(AVIF_DECODER_BUILD)" --jobs "$(CODEC_JOBS)" \
 		--decode-only --archive "$(AVIF_DECODER_A)" \
 		$(if $(filter Linux,$(CODEC_HOST_OS)),--shared-library "$(AVIF_DECODER_SO)") \
-		$(foreach source,$(AVIF_INPUTS) $(KRYON_DIR)/scripts/codec_configure.py $(KRYON_DIR)/scripts/build_avif.py,--input "$(source)") \
+		$(foreach source,$(AVIF_INPUTS) $(KRYON_DIR)/scripts/project_build.zi,--input "$(source)") \
 		"source=$(KRYON_DIR)/cmake/avif" "compiler=$(CODEC_CC)" \
 		"avif=$(AVIF_PACKAGE)" "dav1d=$(DAV1D_PACKAGE)" \
 		"package=$(AVIF_CODEC_PACKAGE)"

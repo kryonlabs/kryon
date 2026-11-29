@@ -29,6 +29,7 @@ ZIRAN_MAKE_FLAGS := $(if $(filter $(abspath $(ZIRAN_DIR)/build),$(ZIRAN_BUILD_DI
 # A parent application's command-line ZIRAN must not replace that absolute
 # executable with a bare make prerequisite such as "ziran".
 override ZIRAN := $(ZIRAN_BUILD_DIR)/bin/ziran
+KRYON_BUILD_HELPER ?= $(ZIRAN) run --target=c --root "$(KRYON_DIR)/scripts" "$(KRYON_DIR)/scripts/project_build.zi" --
 # Examples share the owning repository's output tree instead of creating a
 # build folder beside every example's source.
 EXAMPLE_RELATIVE := $(patsubst $(realpath $(KRYON_DIR))/examples/%,%,$(realpath $(CURDIR)))
@@ -316,18 +317,18 @@ $(GEN_DIR)/test-driver.$(TEST_DRIVER_STATE):
 .PHONY: project-toolchain-config
 # Compare without writing so make -q sees a clean stamp as a plain file.
 # Stale content keeps the phony prerequisite and rebuilds through the recipe.
-TOOLCHAIN_STAMP_MATCH := $(shell python3 "$(KRYON_DIR)/scripts/module_path_inputs.py" --check "$(GEN_DIR)/toolchain" "$(ZIRAN_BUILD_DIR)")
+TOOLCHAIN_STAMP_MATCH := $(shell $(KRYON_BUILD_HELPER) module-inputs --check "$(GEN_DIR)/toolchain" "$(ZIRAN_BUILD_DIR)")
 ifeq ($(TOOLCHAIN_STAMP_MATCH),current)
 $(GEN_DIR)/toolchain:
 else
 $(GEN_DIR)/toolchain: project-toolchain-config
 endif
 	@mkdir -p $(GEN_DIR)
-	@module_inputs=$$(python3 "$(KRYON_DIR)/scripts/module_path_inputs.py") || exit $$?; \
+	@module_inputs=$$($(KRYON_BUILD_HELPER) module-inputs) || exit $$?; \
 		printf '%s\n' "$(ZIRAN_BUILD_DIR)" "$$KRYON_MODULE_PATH_ARGS" "$$module_inputs" > $@.new
 	@cmp -s $@.new $@ && rm -f $@.new || mv -f $@.new $@
 
-$(IR_STAMP): $(GEN_DIR)/toolchain $(GEN_DIR)/test-driver.$(TEST_DRIVER_STATE) $(PROJECT_SOURCE_DEPS) $(ZIRAN_BUILD_DIR)/bin/zi2zir $(ZIRAN) $(KRYON_DIR)/mk/ziran-project.mk $(KRYON_DIR)/scripts/module_path_inputs.py
+$(IR_STAMP): $(GEN_DIR)/toolchain $(GEN_DIR)/test-driver.$(TEST_DRIVER_STATE) $(PROJECT_SOURCE_DEPS) $(ZIRAN_BUILD_DIR)/bin/zi2zir $(ZIRAN) $(KRYON_DIR)/mk/ziran-project.mk $(KRYON_DIR)/scripts/project_build.zi
 	mkdir -p $(IR_DIR)
 	rm -f $(IR_DIR)/*.zir $(IR_STAMP)
 	$(IR_COMMAND)
@@ -375,7 +376,7 @@ ifneq ($(BROWSER_BACKEND),)
 		$(WEB_LINK) $$runtime -o "$$modules/baseline.js" && \
 		sh $(KRYON_DIR)/mk/web-page.sh $(PAGE_SHELL) "$$modules/simd128.js" "$$modules/baseline.js" \
 				$(WEB_PAGE_EMBED_ARGS) > "$$modules/page.html" && \
-		python3 -c 'import os, sys; descriptor = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW); os.fchmod(descriptor, 0o644)' "$$modules/page.html" && \
+		$(KRYON_BUILD_HELPER) mode 644 "$$modules/page.html" && \
 		mv "$$modules/page.html" $@
 
 else
@@ -384,7 +385,7 @@ else
 		$(PROJECT_ARTIFACT_LINK) $(CC) -std=c99 -pedantic-errors $(HOST_CFLAGS) -O2 -ffunction-sections -fdata-sections \
 		-I$(ZIRAN_DIR)/include -I$(C_DIR) $(C_DIR)/*.c \
 		-Wl,--gc-sections $(PROJECT_ARTIFACT_LIBS) $(HOST_LIBS) $(LDLIBS) -lm -o "$$temporary" && \
-		python3 -c 'import os, sys; descriptor = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW); os.fchmod(descriptor, 0o755)' "$$temporary" && \
+		$(KRYON_BUILD_HELPER) mode 755 "$$temporary" && \
 		mv "$$temporary" $@
 endif
 endif

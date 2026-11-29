@@ -115,6 +115,11 @@ The paths supplement the project's import graph for native, browser, portable,
 and Android builds; saved IR retains the resolved modules. Incremental builds
 track edits, additions and removals in these extra module folders too.
 
+The shared project recipes run `scripts/project_build.zi` through the pinned
+host Ziran toolchain's native script cache. It fingerprints module contents,
+normalizes published output permissions, invalidates codec configuration and
+serializes AVIF builds before publishing complete libraries.
+
 `kryon run [PROFILE] --watch` builds a desktop or terminal C99 profile into
 `build/watch/PROFILE`, runs it, and polls the project's files (all but
 `build/` and hidden entries) four times a second. A change stops the app,

@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Run project module fingerprints, codec configuration, locked AVIF builds and descriptor output modes in native Ziran. Preserve incremental invalidation and atomic library publication; shared project recipes no longer invoke Python for these operations.
+
 - Keep remaining native widget and container composition helpers package-private;
   typed TSX components call the same implementations, while checked native
   measurement, policy and custom drawing APIs remain available.
