@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Create fingerprint scratch in an owned directory when `TMPDIR` is unset,
+  so ordinary shells and managed builds use the same native project workflow.
+
 - Run project module fingerprints, codec configuration, locked AVIF builds and descriptor output modes in native Ziran. Preserve incremental invalidation and atomic library publication; shared project recipes no longer invoke Python for these operations.
 
 - Keep remaining native widget and container composition helpers package-private;

@@ -96,7 +96,9 @@ Fingerprint :: () -> Text {
   if value=="" { Fail("--module-path needs a directory"); return .{} }
   path: Text=Resolve(value); if failed { return .{} }; PushUnique(*roots,TextView(path)); index+=1
  }
- parent:=Env.EnvironmentText("TMPDIR"); if parent=="" { parent="/tmp" }
+ // The temporary-directory API requires a caller-owned parent. HOME also
+ // supports ordinary shells and managed builds that do not define TMPDIR.
+ parent:=Env.EnvironmentText("TMPDIR"); if parent=="" { parent=Env.EnvironmentText("HOME") }
  temp: Text=Fs.CreateTemporaryDirectory(parent,"kryon-fingerprint-"); if temp.bytes.count==0 { Fail("cannot create private fingerprint scratch"); return .{} }; defer { unused Fs.RemoveTree(TextView(temp)) }
  path: Text=Fs.JoinPath(TextView(temp),"inputs"); writer: Writer; writer.handle=File.OpenExclusivePrivate(TextView(path)); if !writer.handle.valid { Fail("cannot open fingerprint scratch"); return .{} }
  for root: roots[:] { Write(*writer,root); Byte(*writer,0); Byte(*writer,ifx Fs.IsDirectory(root) then cast(u8)1 else cast(u8)0); Scan(root,*sources) }
