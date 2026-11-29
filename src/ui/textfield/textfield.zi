@@ -795,11 +795,15 @@ Theme :: #import "theme";
             if x >= cast(s32)paint.clip_bounds.x &&
             x <= cast(s32)(paint.clip_bounds.x +
                 paint.clip_bounds.width) {
-                PaintLine(session, result.node,
-                    Rectangle.{cast(float32)x, cast(float32)paint.cursor_y,
-                        0.0, cast(float32)paint.cursor_height},
-                    ColorFromPacked(Opacity(face.value.foreground,
-                    opacity)))
+                color := ColorFromPacked(Opacity(face.value.foreground, opacity))
+                if paint.cursor_height == 1 {
+                    PaintClippedLabel(session, result.node, "|", x,
+                        paint.cursor_y, font, color, bounds, face.value.typeface)
+                } else if paint.cursor_height > 1 {
+                    PaintLine(session, result.node,
+                        Rectangle.{cast(float32)x, cast(float32)paint.cursor_y,
+                            0.0, cast(float32)paint.cursor_height}, color)
+                }
             }
         }
         if clear_size > 0.0 {

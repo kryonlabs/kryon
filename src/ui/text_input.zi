@@ -523,12 +523,15 @@ TextFieldRevealScroll :: (scroll: s32, max_scroll: s32, clip_width: s32,
 #program_export
 TextFieldCursorHeightFor :: (font: s32, bounds_height: float32,
     text_line_height: s32, min_height: s32, vertical_padding: s32) -> s32 {
+    available := cast(s32)bounds_height
+    if available <= 0 { return 0 }
     height: s32 = text_line_height
-    max_height: s32 = cast(s32)bounds_height - vertical_padding
+    max_height: s32 = available - vertical_padding
     if height < font { height = font }
     if max_height < min_height { max_height = cast(s32)bounds_height }
     if height > max_height { height = max_height }
     if height < min_height { height = min_height }
+    if height > available { height = available }
     return height
 }
 

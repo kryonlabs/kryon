@@ -405,10 +405,19 @@ Theme :: #import "theme";
             }
             arrow_color: Color = ColorFromPacked(Opacity(
                 face.foreground, opacity))
-            PaintLine(session, node, Rectangle.{tip_x, tip_y,
-                    end1_x - tip_x, end1_y - tip_y}, arrow_color)
-            PaintLine(session, node, Rectangle.{tip_x, tip_y,
-                    end2_x - tip_x, end2_y - tip_y}, arrow_color)
+            if bounds.width < 6.0 || bounds.height < 6.0 {
+                glyph: [1]u8 = .{cast(u8)ButtonArrowGlyph(props.direction)}
+                text := TextView(glyph[:])
+                PaintClippedLabel(session, node, text,
+                    cast(s32)cx - GlyphWidth(text, font, face.typeface) / 2,
+                    cast(s32)cy - GlyphLineHeight(font, face.typeface) / 2,
+                    font, arrow_color, bounds, face.typeface)
+            } else {
+                PaintLine(session, node, Rectangle.{tip_x, tip_y,
+                        end1_x - tip_x, end1_y - tip_y}, arrow_color)
+                PaintLine(session, node, Rectangle.{tip_x, tip_y,
+                        end2_x - tip_x, end2_y - tip_y}, arrow_color)
+            }
         }
         if !props.icon_only && props.label != "" {
             // The label and its detail line are centred together.

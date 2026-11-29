@@ -482,6 +482,10 @@ PlacedField :: () -> s32 {
 
 #program_export
 main :: () -> s32 {
+    // Pixel minimums cannot extend a caret outside a character-cell field.
+    if TextFieldCursorHeightFor(1, 1.0, 1, 8, 8) != 1 ||
+        TextFieldCursorHeightFor(14, 0.0, 14, 8, 8) != 0 ||
+        TextFieldCursorHeightFor(14, 36.0, 14, 8, 8) != 14 { return 2 }
     // Editing moves by user-perceived characters; byte ranges remain public.
     complex := "é👨‍👩‍👧‍👦👍🏽🇵🇾"
     if TextField.TextFieldNext(complex, 0) != 3 || TextField.TextFieldNext(complex, 3) != 28 ||
