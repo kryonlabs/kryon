@@ -22,8 +22,8 @@ GtkPopupCallback :: #type (*void, u32, u32, *void) -> void #c_call;
 
 DlOpen :: (path: *u8, flags: s32) -> *void #foreign dl "dlopen";
 DlSymbol :: (handle: *void, name: *u8) -> *void #foreign dl "dlsym";
-MemoryCopy :: (target: *void, source: *void, bytes: usize) -> *void #foreign c "memcpy";
 Allocate :: (count: usize, bytes: usize) -> *void #foreign c "calloc";
+Free :: (memory: *void) #foreign c "free";
 GetEnvironment :: (name: *u8) -> *u8 #foreign c "getenv";
 ReadLink :: (path: *u8, output: *u8, capacity: usize) -> isize #foreign c "readlink";
 Abort :: () #foreign c "abort";
@@ -101,13 +101,10 @@ library_once: s32;
 library_ready: bool;
 indicator_ready: bool;
 
-Resolve :: (handle: *void, slot: *void, name: string) -> bool {
+Resolve :: (handle: *void, name: string) -> *void {
     bytes: [96]u8
-    if !CopyCString(name, bytes[:]) { return false }
-    symbol: *void = DlSymbol(handle, *bytes[0])
-    if symbol == null { return false }
-    MemoryCopy(slot, cast(*void)*symbol, size_of(*void))
-    return true
+    if !CopyCString(name, bytes[:]) { return null }
+    return DlSymbol(handle, *bytes[0])
 }
 
 OpenLibrary :: (name: string) -> *void {
@@ -136,72 +133,83 @@ LoadIndicator :: () {
     handle: *void = OpenLibrary("libayatana-appindicator3.so.1")
     if handle == null { handle = OpenLibrary("libappindicator3.so.1") }
     if handle == null { return }
-    ok: bool = Resolve(handle, cast(*void)*app_indicator_new, "app_indicator_new")
-    ok = ok && Resolve(handle, cast(*void)*app_indicator_set_status,
-        "app_indicator_set_status")
-    ok = ok && Resolve(handle, cast(*void)*app_indicator_set_menu,
-        "app_indicator_set_menu")
-    ok = ok && Resolve(handle, cast(*void)*app_indicator_set_title,
-        "app_indicator_set_title")
-    ok = ok && Resolve(handle, cast(*void)*app_indicator_set_icon_full,
-        "app_indicator_set_icon_full")
+    app_indicator_new = cast(FnIndicatorNew)Resolve(handle, "app_indicator_new")
+    app_indicator_set_status = cast(FnSetFlag)Resolve(handle, "app_indicator_set_status")
+    app_indicator_set_menu = cast(FnPair)Resolve(handle, "app_indicator_set_menu")
+    app_indicator_set_title = cast(FnSetText)Resolve(handle, "app_indicator_set_title")
+    app_indicator_set_icon_full = cast(FnIndicatorIcon)Resolve(handle, "app_indicator_set_icon_full")
+    ok := app_indicator_new != null &&
+        app_indicator_set_status != null &&
+        app_indicator_set_menu != null &&
+        app_indicator_set_title != null &&
+        app_indicator_set_icon_full != null
     indicator_ready = ok
 }
 
 LoadLibraries :: () {
     handle: *void = OpenLibrary("libgtk-3.so.0")
     if handle == null { return }
-    ok: bool = Resolve(handle, cast(*void)*gtk_init_check, "gtk_init_check")
-    unused Resolve(handle, cast(*void)*g_set_prgname, "g_set_prgname")
-    ok = ok && Resolve(handle, cast(*void)*gtk_disable_setlocale,
-        "gtk_disable_setlocale")
-    ok = ok && Resolve(handle, cast(*void)*gtk_menu_new, "gtk_menu_new")
-    ok = ok && Resolve(handle, cast(*void)*gtk_menu_item_new_with_label,
-        "gtk_menu_item_new_with_label")
-    ok = ok && Resolve(handle, cast(*void)*gtk_menu_item_set_submenu,
-        "gtk_menu_item_set_submenu")
-    ok = ok && Resolve(handle, cast(*void)*gtk_separator_menu_item_new,
-        "gtk_separator_menu_item_new")
-    ok = ok && Resolve(handle, cast(*void)*gtk_menu_shell_append,
-        "gtk_menu_shell_append")
-    ok = ok && Resolve(handle, cast(*void)*gtk_widget_set_sensitive,
-        "gtk_widget_set_sensitive")
-    ok = ok && Resolve(handle, cast(*void)*gtk_widget_show_all,
-        "gtk_widget_show_all")
-    ok = ok && Resolve(handle, cast(*void)*gtk_widget_destroy,
-        "gtk_widget_destroy")
-    ok = ok && Resolve(handle, cast(*void)*gtk_menu_popup, "gtk_menu_popup")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_position_menu,
-        "gtk_status_icon_position_menu")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_new_from_file,
-        "gtk_status_icon_new_from_file")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_new_from_icon_name,
-        "gtk_status_icon_new_from_icon_name")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_set_title,
-        "gtk_status_icon_set_title")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_set_tooltip_text,
-        "gtk_status_icon_set_tooltip_text")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_set_visible,
-        "gtk_status_icon_set_visible")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_is_embedded,
-        "gtk_status_icon_is_embedded")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_set_from_file,
-        "gtk_status_icon_set_from_file")
-    ok = ok && Resolve(handle, cast(*void)*gtk_status_icon_set_from_icon_name,
-        "gtk_status_icon_set_from_icon_name")
-    ok = ok && Resolve(handle, cast(*void)*gtk_main, "gtk_main")
-    ok = ok && Resolve(handle, cast(*void)*gtk_main_quit, "gtk_main_quit")
-    ok = ok && Resolve(handle, cast(*void)*g_idle_add, "g_idle_add")
-    ok = ok && Resolve(handle, cast(*void)*g_timeout_add, "g_timeout_add")
-    ok = ok && Resolve(handle, cast(*void)*g_signal_connect_data,
-        "g_signal_connect_data")
-    ok = ok && Resolve(handle, cast(*void)*g_file_test, "g_file_test")
-    ok = ok && Resolve(handle, cast(*void)*g_canonicalize_filename,
-        "g_canonicalize_filename")
-    ok = ok && Resolve(handle, cast(*void)*g_free, "g_free")
-    ok = ok && Resolve(handle, cast(*void)*g_get_monotonic_time,
-        "g_get_monotonic_time")
-    ok = ok && Resolve(handle, cast(*void)*g_object_unref, "g_object_unref")
+    gtk_init_check = cast(FnInitCheck)Resolve(handle, "gtk_init_check")
+    g_set_prgname = cast(FnName)Resolve(handle, "g_set_prgname")
+    gtk_disable_setlocale = cast(FnVoid)Resolve(handle, "gtk_disable_setlocale")
+    gtk_menu_new = cast(FnNew)Resolve(handle, "gtk_menu_new")
+    gtk_menu_item_new_with_label = cast(FnNewWithText)Resolve(handle, "gtk_menu_item_new_with_label")
+    gtk_menu_item_set_submenu = cast(FnPair)Resolve(handle, "gtk_menu_item_set_submenu")
+    gtk_separator_menu_item_new = cast(FnNew)Resolve(handle, "gtk_separator_menu_item_new")
+    gtk_menu_shell_append = cast(FnPair)Resolve(handle, "gtk_menu_shell_append")
+    gtk_widget_set_sensitive = cast(FnSetFlag)Resolve(handle, "gtk_widget_set_sensitive")
+    gtk_widget_show_all = cast(FnObject)Resolve(handle, "gtk_widget_show_all")
+    gtk_widget_destroy = cast(FnObject)Resolve(handle, "gtk_widget_destroy")
+    gtk_menu_popup = cast(FnMenuPopup)Resolve(handle, "gtk_menu_popup")
+    gtk_status_icon_position_menu = cast(*void)Resolve(handle, "gtk_status_icon_position_menu")
+    gtk_status_icon_new_from_file = cast(FnNewWithText)Resolve(handle, "gtk_status_icon_new_from_file")
+    gtk_status_icon_new_from_icon_name = cast(FnNewWithText)Resolve(handle, "gtk_status_icon_new_from_icon_name")
+    gtk_status_icon_set_title = cast(FnSetText)Resolve(handle, "gtk_status_icon_set_title")
+    gtk_status_icon_set_tooltip_text = cast(FnSetText)Resolve(handle, "gtk_status_icon_set_tooltip_text")
+    gtk_status_icon_set_visible = cast(FnSetFlag)Resolve(handle, "gtk_status_icon_set_visible")
+    gtk_status_icon_is_embedded = cast(FnGetFlag)Resolve(handle, "gtk_status_icon_is_embedded")
+    gtk_status_icon_set_from_file = cast(FnSetText)Resolve(handle, "gtk_status_icon_set_from_file")
+    gtk_status_icon_set_from_icon_name = cast(FnSetText)Resolve(handle, "gtk_status_icon_set_from_icon_name")
+    gtk_main = cast(FnVoid)Resolve(handle, "gtk_main")
+    gtk_main_quit = cast(FnVoid)Resolve(handle, "gtk_main_quit")
+    g_idle_add = cast(FnIdleAdd)Resolve(handle, "g_idle_add")
+    g_timeout_add = cast(FnTimeoutAdd)Resolve(handle, "g_timeout_add")
+    g_signal_connect_data = cast(FnConnect)Resolve(handle, "g_signal_connect_data")
+    g_file_test = cast(FnFileTest)Resolve(handle, "g_file_test")
+    g_canonicalize_filename = cast(FnCanonicalize)Resolve(handle, "g_canonicalize_filename")
+    g_free = cast(FnObject)Resolve(handle, "g_free")
+    g_get_monotonic_time = cast(FnMonotonic)Resolve(handle, "g_get_monotonic_time")
+    g_object_unref = cast(FnObject)Resolve(handle, "g_object_unref")
+    ok := gtk_init_check != null &&
+        gtk_disable_setlocale != null &&
+        gtk_menu_new != null &&
+        gtk_menu_item_new_with_label != null &&
+        gtk_menu_item_set_submenu != null &&
+        gtk_separator_menu_item_new != null &&
+        gtk_menu_shell_append != null &&
+        gtk_widget_set_sensitive != null &&
+        gtk_widget_show_all != null &&
+        gtk_widget_destroy != null &&
+        gtk_menu_popup != null &&
+        gtk_status_icon_position_menu != null &&
+        gtk_status_icon_new_from_file != null &&
+        gtk_status_icon_new_from_icon_name != null &&
+        gtk_status_icon_set_title != null &&
+        gtk_status_icon_set_tooltip_text != null &&
+        gtk_status_icon_set_visible != null &&
+        gtk_status_icon_is_embedded != null &&
+        gtk_status_icon_set_from_file != null &&
+        gtk_status_icon_set_from_icon_name != null &&
+        gtk_main != null &&
+        gtk_main_quit != null &&
+        g_idle_add != null &&
+        g_timeout_add != null &&
+        g_signal_connect_data != null &&
+        g_file_test != null &&
+        g_canonicalize_filename != null &&
+        g_free != null &&
+        g_get_monotonic_time != null &&
+        g_object_unref != null
     library_ready = ok
     // GTK runs on a worker thread. Keep the host's process locale intact;
     // changing its decimal separator can invalidate portable app programs.
@@ -268,26 +276,24 @@ Unlock :: () {
 }
 
 Idle :: (routine: GtkIdleCallback) {
-    raw: **void = cast(**void)*routine
-    g_idle_add(raw[0], null)
+    g_idle_add(cast(*void)routine, null)
 }
 
 After :: (milliseconds: u32, routine: GtkIdleCallback) {
-    raw: **void = cast(**void)*routine
-    g_timeout_add(milliseconds, raw[0], null)
+    g_timeout_add(milliseconds, cast(*void)routine, null)
 }
 
-ConnectRaw :: (object: *void, signal: string, callback: *void, data: *void) {
+ConnectRaw :: (object: *void, signal: string, callback: *void, data: *void,
+    destroy: *void = null) {
     bytes: [64]u8
     if CopyCString(signal, bytes[:]) {
-        g_signal_connect_data(object, *bytes[0], callback, data, null, 0)
+        g_signal_connect_data(object, *bytes[0], callback, data, destroy, 0)
     }
 }
 
 Connect :: (object: *void, signal: string, routine: GtkSignalCallback,
     data: *void) {
-    raw: **void = cast(**void)*routine
-    ConnectRaw(object, signal, raw[0], data)
+    ConnectRaw(object, signal, cast(*void)routine, data)
 }
 
 SetState :: (next: s32) {
@@ -323,7 +329,15 @@ MenuUnmap :: (widget: *void, data: *void) {
 }
 
 MenuAction :: (widget: *void, data: *void) {
-    SetAction(cast(s32)cast(isize)data)
+    if data != null {
+        action := cast(*s32)data
+        SetAction(action.*)
+    }
+}
+
+ReleaseMenuAction :: (data: *void, closure: *void) {
+    unused closure
+    Free(data)
 }
 
 BuildMenu :: (snapshot: *TrayMenuSnapshot) -> *void {
@@ -350,9 +364,20 @@ BuildMenu :: (snapshot: *TrayMenuSnapshot) -> *void {
                     submenus[index] = gtk_menu_new()
                     gtk_menu_item_set_submenu(item, submenus[index])
                 } else {
+                    // GTK owns this action until its signal closure is
+                    // destroyed. An integer is not a valid Go pointer.
+                    data := Allocate(1, size_of(s32))
+                    if data == null {
+                        gtk_widget_destroy(item)
+                        gtk_widget_destroy(root)
+                        return null
+                    }
+                    action := cast(*s32)data
+                    action.* = entry.action
                     routine: GtkSignalCallback = MenuAction
-                    Connect(item, "activate", routine,
-                        cast(*void)cast(isize)entry.action)
+                    release: GtkSignalCallback = ReleaseMenuAction
+                    ConnectRaw(item, "activate", cast(*void)routine, data,
+                        cast(*void)release)
                 }
                 gtk_menu_shell_append(container, item)
             }
@@ -623,8 +648,7 @@ OpenIndicator :: (icon: *u8, id: *u8) -> bool {
     indicator = app_indicator_new(id, *icon_name[0], 0)
     if indicator == null { return false }
     connected: GtkConnectedCallback = IndicatorConnected
-    connected_raw: **void = cast(**void)*connected
-    ConnectRaw(indicator, "connection-changed", connected_raw[0], null)
+    ConnectRaw(indicator, "connection-changed", cast(*void)connected, null)
     // APP_INDICATOR_STATUS_ACTIVE
     app_indicator_set_status(indicator, 1)
     source: *u8 = icon
@@ -648,11 +672,9 @@ OpenStatusIcon :: (icon: *u8) -> bool {
     activate: GtkSignalCallback = Activate
     Connect(status_icon, "activate", activate, null)
     popup: GtkPopupCallback = Popup
-    popup_raw: **void = cast(**void)*popup
-    ConnectRaw(status_icon, "popup-menu", popup_raw[0], null)
+    ConnectRaw(status_icon, "popup-menu", cast(*void)popup, null)
     embedded: GtkNotifyCallback = EmbeddedChanged
-    embedded_raw: **void = cast(**void)*embedded
-    ConnectRaw(status_icon, "notify::embedded", embedded_raw[0], null)
+    ConnectRaw(status_icon, "notify::embedded", cast(*void)embedded, null)
     EmbeddedChanged(status_icon, null, null)
     return true
 }

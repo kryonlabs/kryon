@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep tray loading and callbacks valid on C and Go with typed native
+  procedure casts and owned menu actions.
+
 - Create fingerprint scratch in an owned directory when `TMPDIR` is unset,
   so ordinary shells and managed builds use the same native project workflow.
 
