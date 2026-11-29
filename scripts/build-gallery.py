@@ -9,7 +9,7 @@ import tomllib
 
 from PIL import Image
 
-from gallery import example_location, prepare
+from gallery import build_directory, example_location, prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / 'examples/gallery'
@@ -113,7 +113,7 @@ def main():
     if not (PROJECT / 'ziran.local.toml').exists():
         command.append('--locked')
     subprocess.run(command, cwd=PROJECT, env=env, check=True)
-    binary = ROOT / 'build/examples/gallery/gallery-desktop'
+    binary = build_directory() / 'gallery-desktop'
     ASSETS.mkdir(parents=True, exist_ok=True)
     binary_digest = digest_file(binary)
     project_source_digest, metadata_digest = project_digests()

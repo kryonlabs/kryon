@@ -150,7 +150,7 @@ category = "Plotting"
 "1" = "An eight-value bar plot with a fixed scale."
 "2" = "A single-series line chart with a grid."
 "3" = "A current and previous series comparison."
-"4" = "Candles with highs, lows, and volume."
+"4" = "Eight candles with earnings and split markers, plus entry and alert price levels."
 "5" = "Point values inside and outside a target band."
 
 [[modules]]

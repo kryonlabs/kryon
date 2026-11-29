@@ -35,9 +35,11 @@ make site-gallery                   # stage the gallery for the existing site
 make site                           # package the website, gallery and editor
 ```
 
-Run `build/examples/gallery/gallery-desktop` from the Kryon root. `make site`
-builds the Canvas/Wasm gallery at `build/examples/gallery/gallery-web.html` and
-packages the website around it; the entry page is `docs/site/widgets.html`.
+Run the gallery with `cd examples/gallery && ziran tool kryon run --profile desktop`.
+Ordinary locked builds write to `examples/gallery/build`; an in-tree Kryon
+override uses `build/examples/gallery`. The website scripts resolve the selected
+project's output directly. `make site` packages its Canvas/Wasm gallery and
+editor; the entry page is `docs/site/widgets.html`.
 Emscripten is required for the web profile. Package and toolchain commits are
 pinned in `examples/gallery/ziran.lock`. Canonical local sources can be
 selected in its ignored `ziran.local.toml`.

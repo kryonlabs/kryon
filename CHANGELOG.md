@@ -39,8 +39,19 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep Go shader sources pinned until OpenGL finishes copying them, avoiding
+  a cgo pointer panic when a GPU scene is first prepared.
+
 - Keep tray loading and callbacks valid on C and Go with typed native
   procedure casts and owned menu actions.
+
+- Align all maintained example projects, four starter templates and CLI upgrade
+  defaults with the published native TSX compiler and shared Kryon package graph.
+- Update the gallery and per-widget projects to the checked Plot and DataViews
+  authoring APIs. Candle examples include typed markers and price levels;
+  hosted band charts use the selective `plot/tsx/band_chart` import.
+- Package and test the gallery output selected by its dependency graph, so a
+  locked build cannot accidentally reuse an older in-tree executable or web page.
 
 - Create fingerprint scratch in an owned directory when `TMPDIR` is unset,
   so ordinary shells and managed builds use the same native project workflow.

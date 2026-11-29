@@ -73,7 +73,7 @@ def package_runtime(page):
     return assets
 
 def main():
-    from gallery import PROJECT, prepare
+    from gallery import PROJECT, build_directory, prepare
     modules, entries = prepare()
     mascot_source = ROOT / 'assets/brand/mascot-dragon.png'
     mascot_asset = PROJECT / 'assets/brand/mascot-dragon.png'
@@ -86,7 +86,8 @@ def main():
     environment['PROJECT_EXTRA_SOURCES'] = 'build/catalog/catalog.zi'
     subprocess.run(['ziran', 'tool', 'kryon', 'build', '--profile', 'web'],
                    cwd=PROJECT, env=environment, check=True)
-    assets = package_runtime(ROOT / 'build/examples/gallery/gallery-web.html')
+    page = build_directory() / 'gallery-web.html'
+    assets = package_runtime(page)
     write(SITE / 'runtime/assets.json', __import__('json').dumps(assets) + '\n')
     write(SITE / 'current.css', 'html,body{margin:0;width:100%;height:100%;overscroll-behavior:none}#canvas-frame{width:100%;height:100%}canvas{display:block;width:100%;height:100%;outline:none}#kryon-ime{position:fixed;left:0;top:0;width:1px;height:1px;border:0;padding:0;opacity:0;pointer-events:none}#result:empty{display:none}#result:not(:empty){position:fixed;inset:auto 20px 20px;margin:0;padding:16px;border:1px solid #d4d4d4;border-radius:10px;background:#fff;color:#171717;font:14px/1.5 system-ui;white-space:pre-wrap}\n')
     with (SITE / 'runtime/simd128.js').open('rb') as stream:
@@ -94,7 +95,7 @@ def main():
     for name, title, description in MAINTAINED:
         write(SITE / name, '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + html.escape(title) + '</title><meta name="description" content="' + html.escape(description, quote=True) + '"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="current.css?v=' + revision + '"></head><body><input id="kryon-ime" type="text" tabindex="-1" aria-hidden="true" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="canvas-frame"><canvas id="canvas" tabindex="0" aria-label="Kryon interactive website"></canvas></div><pre id="result" role="status"></pre><noscript>This website runs Ziran through WebAssembly. Enable JavaScript to use the live examples.</noscript><script src="current.js?v=' + revision + '"></script></body></html>\n')
     subprocess.run(['python3', str(ROOT / 'scripts/site-metadata.py')], check=True)
-    print(f'Packaged live website: 7 routes, {len(entries)} authored TSX widget examples')
+    print(f'Packaged live website: 7 routes, {len(entries)} authored TSX widget examples from {page}')
 
 
 if __name__ == '__main__': main()

@@ -10,12 +10,12 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
-from gallery import prepare
+from gallery import build_directory, prepare
 from toolchain import ZIRAN_ROOT
 
 OUTPUT = ROOT / 'build/scratch/gallery-visual-feedback'
 BINARY = OUTPUT / 'gallery-testhost'
-OWNER_BINARY = ROOT / 'examples/gallery/build/gallery-desktop'
+OWNER_BINARY = build_directory() / 'gallery-desktop'
 EVIDENCE = ROOT / 'backup/modern-motion/visual-feedback'
 
 def sha(path):

@@ -1,6 +1,7 @@
 """Build-time module registration and editable examples for the Ziran gallery."""
 import argparse
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -211,6 +212,19 @@ def compiler_package(dependency, ziran='ziran'):
     command = [ziran, 'pkg', 'path', dependency]
     if not (PROJECT / 'ziran.local.toml').exists(): command.append('--locked')
     return Path(subprocess.check_output(command, cwd=PROJECT, text=True).strip())
+
+
+def build_directory():
+    """Resolve the selected project's output without probing older binaries."""
+    configured = os.environ.get('PROJECT_BUILD_DIR')
+    if configured:
+        return (PROJECT / configured).resolve()
+    core = compiler_package('kryon').resolve()
+    examples = core / 'examples'
+    project = PROJECT.resolve()
+    if project.is_relative_to(examples):
+        return core / 'build/examples' / project.relative_to(examples)
+    return project / 'build'
 
 
 def compiler_embeds(ziran='ziran'):

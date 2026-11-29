@@ -7,7 +7,7 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
+ref = "1c0c6c3c2679806adf7ac9d57e7e6f8bbb897aec"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -32,4 +32,4 @@ codegen = "zx"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "71a62c5a0d94960863338b25e8927eb1a78baae0"
+ref = "18a629debbe88e8b114651c10a4c25bf3fb0b0f8"

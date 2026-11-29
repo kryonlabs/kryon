@@ -16,9 +16,10 @@ from Xlib.display import Display
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Examples share the owning repository's output tree, so the widget-catalog
-# build from `make -C examples widget-catalog` lands here.
-BINARY = ROOT / 'build/examples/gallery/gallery-desktop'
+sys.path.insert(0, str(ROOT / 'scripts'))
+from gallery import build_directory
+
+BINARY = build_directory() / 'gallery-desktop'
 OUTPUT = ROOT / 'build/scratch/gallery-desktop-shell'
 SCRUB = {
     'DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET', 'XAUTHORITY',
