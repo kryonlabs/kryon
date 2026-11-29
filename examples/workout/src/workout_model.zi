@@ -344,7 +344,12 @@ LoadWorkout :: () -> bool {
     SceneInit(*workout.scene)
     // The window is opaque: a transparent clear would show through it.
     workout.scene.background = .{18, 20, 26, 255}
-    asset := ReadAppAsset("assets/figure/man.vrm")
+    asset_path := "assets/figure/man.vrm"
+    #if #defined(ANDROID_BUILD) {
+        // Android packages the contents of the declared asset directory.
+        asset_path = "figure/man.vrm"
+    }
+    asset := ReadAppAsset(asset_path)
     if asset.count == 0 { return false }
     descriptor := cast(*TextDescriptor)(*asset)
     bytes := BytesFromPointer(descriptor.data, cast(u64)asset.count)
