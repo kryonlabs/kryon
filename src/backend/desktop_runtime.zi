@@ -938,7 +938,7 @@ DesktopEventBackpressured :: (event: *Event) -> bool {
             return !InputDeliveryAccepts(*desktop_input, 0, cast(s32)Count(DesktopEventText(event)))
         }
         if event.kind == cast(u32)0x300 {
-            code := DesktopKeyWithModifiers(event.x,event.y & 65535)
+            code := DesktopKeyWithModifiers(event.x,event.y & 65535, DesktopEventScancode(event))
             return code != 0 && (code < 340 || code > 347) && !InputDeliveryAccepts(*desktop_input, 1, 0)
         }
     }
@@ -1107,7 +1107,7 @@ PollDesktop :: () -> bool {
         if event.kind >= cast(u32)0x300 && event.kind <= cast(u32)0x403 &&
         event.window_id != GetWindowID(window) { continue }
         if event.kind == cast(u32)0x300 || event.kind == cast(u32)0x301 {
-            code := DesktopKeyWithModifiers(event.x,event.y & 65535)
+            code := DesktopKeyWithModifiers(event.x,event.y & 65535, DesktopEventScancode(*event))
             if code > 0 && code < 512 && desktop_input_focused {
                 if event.kind == cast(u32)0x301 {
                     desktop_raw_keys[code] &= cast(u8)(FrameKeyPressed | FrameKeyRepeated)
@@ -1126,7 +1126,7 @@ PollDesktop :: () -> bool {
             // keysym.mod the low 16 bits at offset 24. Super (KMOD_GUI)
             // makes a printable key a shortcut, as Control and Alt do.
             desktop_key_modifiers = event.y & 65535
-            pressed_key := DesktopKeyWithModifiers(event.x, desktop_key_modifiers)
+            pressed_key := DesktopKeyWithModifiers(event.x, desktop_key_modifiers, DesktopEventScancode(*event))
             InputDeliveryKey(*desktop_input, pressed_key,
                 DesktopKeyModifierBits(desktop_key_modifiers), (desktop_key_modifiers & 0xFC0) != 0)
             if desktop_exit_key > 0 && pressed_key == desktop_exit_key { desktop_quit = true }

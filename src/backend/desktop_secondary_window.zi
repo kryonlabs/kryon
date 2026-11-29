@@ -243,8 +243,9 @@ Route :: (event: *Sdl.Event) -> bool {
         return true
     }
     if kind == cast(u32)0x300 || kind == cast(u32)0x301 {
-        // SDL_KeyboardEvent: repeat at 13, keysym.sym at 20, keysym.mod at 24.
-        code := DesktopKeyWithModifiers(Signed(event, 20), cast(s32)(Unsigned(event, 24) & cast(u32)65535))
+        // SDL_KeyboardEvent: repeat at 13, keysym.scancode at 16,
+        // keysym.sym at 20, keysym.mod at 24.
+        code := DesktopKeyWithModifiers(Signed(event, 20), cast(s32)(Unsigned(event, 24) & cast(u32)65535), Signed(event, 16))
         if code <= 0 || code >= 512 { return true }
         if kind == cast(u32)0x301 {
             state.keys[code] &= cast(u8)(FrameKeyPressed | FrameKeyRepeated)

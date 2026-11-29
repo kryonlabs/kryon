@@ -1,5 +1,7 @@
 // SDL_Event is 56 bytes on the supported SDL2 ABI. SDL_MouseButtonEvent's
-// button byte is at offset 16; the remaining union storage is opaque.
+// button byte is at offset 16. For keyboard events those four bytes hold
+// keysym.scancode, the hardware key SDL reads from the physical key
+// whatever layout the user has active.
 Event :: struct {
     kind: u32
     timestamp: u32
@@ -12,4 +14,11 @@ Event :: struct {
     x: s32
     y: s32
     payload: [28]u8
+}
+
+// Reads keysym.scancode from a keyboard event as a number. Mouse and
+// other events reuse those bytes, so callers pass this only for key events.
+DesktopEventScancode :: (event: *Event) -> s32 {
+    return cast(s32)(cast(u32)event.button | (cast(u32)event.state << 8) |
+        (cast(u32)event.clicks << 16) | (cast(u32)event.padding << 24))
 }

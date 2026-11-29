@@ -46,9 +46,20 @@ DesktopKey :: (sdl: s32) -> s32 {
     return 0
 }
 
+// SDL scancodes 4 through 29 are the physical letter keys A through Z in
+// USB order. Naming the hardware key keeps movement and letter shortcuts
+// on the same physical keys under every layout the user can switch to.
+DesktopScancodeLetter :: (scancode: s32) -> s32 {
+    if scancode >= 4 && scancode <= 29 { return scancode + 61 }
+    return 0
+}
+
 // Keypad navigation follows NumLock; numeric decimal remains text when on.
+// A key that is a physical letter reports that letter's code from its
+// scancode; every other key keeps the layout-mapped keycode, so digits
+// and punctuation follow the active layout as before.
 #program_export
-DesktopKeyWithModifiers :: (sdl: s32, modifiers: s32) -> s32 {
+DesktopKeyWithModifiers :: (sdl: s32, modifiers: s32, scancode: s32 = 0) -> s32 {
     if (modifiers & 0x1000) == 0 {
         if sdl == 0x40000063 { return 261 }
         if sdl == 0x40000062 { return 260 }
@@ -61,6 +72,8 @@ DesktopKeyWithModifiers :: (sdl: s32, modifiers: s32) -> s32 {
         if sdl == 0x40000060 { return 265 }
         if sdl == 0x40000061 { return 266 }
     }
+    letter := DesktopScancodeLetter(scancode)
+    if letter > 0 { return letter }
     return DesktopKey(sdl)
 }
 
