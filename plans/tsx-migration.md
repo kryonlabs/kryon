@@ -222,13 +222,13 @@ Fresh scan excludes vendor/build/recovery/archive trees. Maintenance status and 
 | `waozixyz/apps/werk` | Authored shell/dashboard and embedded tool TSX screens; native models/hosts | kryon, mingcute, workbook, taskmgr, apps, entity, auth | Native desktop, portable bundles, Web; ARM64/ARMv7/x86_64 Android builds and private emulator | [a17d4fda](https://git.waozi.xyz/waozi/werk/commit/a17d4fda06eb7eb151ad75b01a956dbfd14e005c) publishes the normal Zbba/K258/Apps26/Entity846/Auth507/Workbook22cf/Taskmgr783 graph with one Kryon. Current locked checking, full existing local tests, native/portable GUI smoke and interaction tests, and the actual Web suite pass, including Workbook editing/calculation/import/export/persistence and embedded tools. A fresh current emulator APK builds and passes validation. Private Android profile/permissions/persistence/in-place-update and Workbook IME/formula/document checks pass; the combined run then terminates during Gallery at its 3 GiB memory cap. The unchanged complete Gallery suite passes on the rebuilt APK with a 6 GiB managed cap: real picker/cancel, albums, rendered images, zoom/pan/Fit, decoder retry, large-image limits, persisted grant, restart and empty/revoked folders. These are results from separate runs, not a successful combined Android command. Previous three-ABI build evidence remains tied to ea3678c8; current ARM builds and the final upstream host/GPU pin remain open. Developer settings restore byte-for-byte. Pushed, CI not checked yet. No owner-device installation or release. |
 | `waozixyz/apps/werk/apps/gallery` | `gallery_view.tsx`; native gallery model/host | kryon, mingcute | Embedded desktop, portable, Web and Android | Maintained composition and controls are TSX. Werk a17d4fda verifies current native/portable and browser selection/zoom/pan/retry, plus the complete private Android Gallery suite on its rebuilt emulator APK. See the Werk row for the separate Android runs, published graph and remaining profile coverage. |
 | `waozixyz/autotrade/native/vnpy_research_ui` | `src/app.tsx` | kryon, plot, data_views, css, workbook | desktop (Linux X11/Cairo) | All nine maintained routes and details compose in TSX; native models/actions/math remain. The normal production package build with the real image decoder and private embedded-window execution pass, including resize. Loaded native callbacks preserve all 24 training trials and held-out results. Existing route, card open/reorder/close, navigation and resize checks pass. The chart comparison covers 23 cases and 132 matching native drawing commands; full raster equivalence is not established. The coherent published compiler, Kryon, Plot, DataViews, CSS and Workbook pins are locked in [a8846ced](https://git.waozi.xyz/harmony/autotrade/commit/a8846ced0d87cf20033205c6d5e03273712068be), pushed, CI not checked yet. A fresh root build and install succeeds for all ten native components; the installed desktop passes private-display open, decode, resize and clean-exit acceptance. Native embedding ownership/restart/cleanup also passes. The owner’s running application was not restarted. Only the declared desktop profile is claimed. |
-| `waozixyz/games/apple` | Authored title/HUD/overlays and editor TSX; native game, storage and custom drawing retained | kryon | Native, portable and hosted routes | Actual authored TSX screens retain native game drawing, editor models and storage. Current normal Zbba/K258 source, native/portable/hosted builds and the existing native model/editor/UI suite pass locally. Real private hosted rendering and portable editor paint, whole-stroke undo, save, test play, draft preservation and reopen pass using the current canonical player with pending upstream AppContext host support. Published K258 predates that host support; ordinary published-host acceptance remains open until the upstream fix and consumer pin are published. No Git origin is configured or verified for this repository, so push remains open. |
+| `waozixyz/games/apple` | Authored title/HUD/overlays and editor TSX; native game, storage and custom drawing retained | kryon | Native, portable and hosted routes | Local commit 3a26ce3d selects normal published Zbba/K71, including AppContext host support. Fresh locked source checks, native/portable/hosted builds and the complete native model/editor/private-input suite pass; actual Werk-hosted rendering/input passes. Final ordinary portable execution remains open: the documented command is corrected to `ziran run`, whose installed provider currently fails the compiler-identity check (zx-245f3a50112fba14 versus zx-af7475692a44c3d8). Current provider installation and full editor/save/reopen replay remain required. No Git origin is configured or verified, so publication remains open. No owner application replacement or release. |
 | `waozixyz/games/arcade` | Authored `src/app.tsx`, collection and Chess screens; native player, game engine and hosts | kryon, mingcute, game2d, css, apps, entity and game packages | Desktop player; declared Android ARM64/x86_64 | [12b2d564](https://git.waozi.xyz/waozi/arcade/commit/12b2d5644d3cabb26aa6a6e95016c6b5b59235e3) publishes the normal K258/Apps26/Choanoec818/Shovey67fab/Wurm155 graph. Source, translations, game contracts and ledger checks pass; all five game artifacts import unchanged and the trusted Apps bundle digest reproduces. Fresh native player/Shovey builds and the complete real private collection UI test pass: all three game titles/play, editors, downloads, digest failure/retry, Back, rotation, offline reopen and retained saves. Prior Chess native/portable checks remain separate. Current Android execution and the final upstream host-fix pin remain open. Pushed, CI not checked yet; no release or installation. |
 | `waozixyz/games/choano` | Actual TSX entry/screens/controls; native game drawing/models | kryon, game2d, mingcute, css, entity | Desktop, portable, Web and Android | [ec818dd0](https://git.waozi.xyz/waozi/choano/commit/ec818dd0309d127fd1adbcafbd2f3f47a33f176b) publishes the normal Zbba/K258/Apps26 graph with one Kryon and no overrides. Fresh locked source, portable, held/repeat/release input, native build and real private native dish/Fish window/input checks pass. Earlier K258 checks cover landscape/portrait, steering, Profile and account/progress restarts. Real browser steering/touch/pause/shop/Profile/reload and both direct/GPlay unsigned APK builds pass at 1aaebadc; current Web/Android and physical Android interaction remain open. Format-29 bundles retain host floor 50. Developer settings restore byte-for-byte. Pushed, CI not checked yet; no signing, installation or release. |
 | `waozixyz/games/garden` | `garden.zi` | Game2D | manifest default | Pending classification, ordinary package build and run |
 | `waozixyz/games/kasaival` | Actual `app.tsx` HUD/menu; native model, world and GPU drawing | game2d, kryon | Native desktop, Web, Android ARMv7/ARM64 | [8ab72c0b](https://git.waozi.xyz/waozi/kasaival/commit/8ab72c0bc7fe466c60816295d1eabe9f7c5ebdc9) publishes actual TSX composition on normal Zbba/K71/Game2D15e1. Current local native autoplay through all stages, private settings/input/gameplay, eight intro scenes, isolated narration/audio and browser intro/route interactions pass. Both Android ABIs build and packaged libraries export SDL_main. Browser route execution with MIN_FPS=1 proves behavior only: the unchanged strict 55 FPS guard fails at 20.2–25.9 FPS under the managed two-CPU SwiftShader run and remains open. Foreign game/art work is preserved. Pushed, CI not checked yet; no installation or release. |
 | `waozixyz/games/katalis` | `src/app.tsx`; native world, domain state and hosts | kryon, Lua, noise, compression, raylib | Native desktop and Web | Actual typed TSX title tabs, options, installed/ContentDB controls, pause, loading, chat and mod forms published in [17dcc64a](https://git.waozi.xyz/waozi/katalis/commit/17dcc64ac8412cf0c63e94181075c9b2cb6fa9fa). Normal immutable Ziran bba/Kryon 9a graph builds and runs without local overrides. Full existing native/API tests, all six ContentDB probes, Web readiness and real native/Web menu, pointer, chat and editable form callbacks pass. Custom voxel/HUD drawing remains native. Pushed, CI not checked yet; no installation or release. |
-| `waozixyz/games/neon` | `neon.zi` | Game2D | manifest default | Pending classification, ordinary package build and run |
+| `waozixyz/games/neon` | Native `neon.zi`; Game2D/SDL custom drawing, no Kryon widget composition | Game2D; transitive Kryon | Native desktop, Web and Windows | [d61f15b3](https://git.waozi.xyz/waozi/neon/commit/d61f15b3de39190c41d64572621accea7a81bb18) selects normal published Zbba/Game2D15/K71 without overrides. The native entry remains legitimate game drawing. Fresh native build and complete model, content, ABI and private input/save suites pass. The Emscripten build and real Chromium menu, movement, save/reload and navigation suite pass. MinGW builds and a private Wine title/level smoke pass after correcting CMake make-program and resource-preprocessor selection. Foreign browser-fixture changes are preserved and excluded from the commit. Pushed, CI not checked yet; no install or release. |
 | `waozixyz/games/shark` | `src/app.zi` | kryon | manifest default | Pending classification, ordinary package build and run |
 | `waozixyz/games/shovey` | Actual title, campaign, book, controls, map, shop, settings and editor TSX; native game drawing/models | kryon, mingcute, apps, entity | Native Linux player, portable/Web; editor and additional declared targets | [67fabf41](https://git.waozi.xyz/waozi/shovey/commit/67fabf417e0e4cd9199d57c5de77b732244cbabb) publishes normal Zbba/K258/Apps26 pins with exactly one Kryon and no overrides. Fresh locked source, both format-29 host-50 game/editor bundles, native Linux player and real private title, Levels/map, gameplay, resume, legacy editor draft, reinstall and saved-continuity checks pass locally. Existing Web Profile/campaign and public/private editor checks pass at the prior source milestone. [cc9cd1fc](https://git.waozi.xyz/waozi/shovey/commit/cc9cd1fc17eda15ef3d1d4dae9cc5cec8b534e6a) aligns the private Island artifact and ledger with host 50 while preserving all 393 non-catalog assets; its native gameplay/book, native/ZX book, package, catalogue and publication-fixture checks pass. Island remains intentionally disabled. Final Windows linking/runtime, Android editions and Pixel development installation remain open. Pushed, CI not checked yet; no release or installation. |
 | `waozixyz/games/voyki` | `src/app.tsx` | kryon | Desktop, portable ZX, terminal and Web | [0d15a70c](https://git.waozi.xyz/waozi/voyki/commit/0d15a70c13f868318092e7129c4ae35643802508) replaces the old native starter composition with the real typed Text component and normal Zbba/K258 lock. All four declared profile builds and actual runs pass without overrides. Desktop and ZX produce identical 960x600 frames; real terminal input redraws and exits cleanly; private Chromium renders the greeting through WebGL2. The removed shot profile is rejected. The browser run exposed a shell scrollbar that narrows the canvas; the upstream fix passes the existing real-browser viewport check at DPR 2 and awaits the full owning gate. Pushed, CI not checked yet; no install or release. |
@@ -285,9 +285,9 @@ Source imports, build files and submodules were scanned independently of manifes
 
 ## Native UI export surface
 
-This is an inventory of native exports, not a list of obsolete APIs to delete. Widget bindings, implementation visibility and optional-package ownership must be established before removing application entry points.
+The current manifest exports 195 native UI modules and 94 typed TSX modules. This table classifies every native export; it does not replace the build/run and lifetime evidence above. Native models, property types, custom drawing, policy and host services remain legitimate Ziran APIs. Typed components compose the existing widgets. Individual examples and optional packages retain their profile checks in the matrices above.
 
-| Export | Native source | TSX surface + verification |
+| Export | Native source | TSX surface or native responsibility |
 | --- | --- | --- |
 | `Clock` | `src/ui/clock.zi` | Native monotonic clock service; retain for application logic and hosts. It is not a widget composition entry. |
 | `DPI` | `src/ui/dpi.zi` | Native scaling policy and density values; retain for hosts, models and custom drawing. |
@@ -302,181 +302,188 @@ This is an inventory of native exports, not a list of obsolete APIs to delete. W
 | `SystemThemeHost` | `src/ui/system_theme_host.zi` | Native system-theme host interface; retain for platform integration. |
 | `Theme` | `src/ui/theme.zi` | Native theme tokens, palette and styling policy; retain for TSX styles and native implementations. |
 | `Video` | `src/ui/video.zi` | Native playback controls, state and frame service; retain for application logic and hosts. |
-| `WebView` | `src/ui/webview.zi` | Pending |
+| `WebView` | `src/ui/webview.zi` | Optional native staged-page host and message lifecycle; these checked host operations remain available to TSX and native logic. |
 | `Window` | `src/ui/window.zi` | Native window control and host lifecycle; retain for platform integration. |
 | `Zoom` | `src/ui/zoom.zi` | Native shared zoom state and policy; retain for input and custom drawing. |
-| `alert` | `src/ui/alert/alert.zi` | Pending |
+| `alert` | `src/ui/alert/alert.zi` | Typed composition through `tsx/alert`; the native widget implementation and its checked property/result types are retained. |
 | `avatar` | `src/ui/avatar/avatar.zi` | Native AvatarGroup composition is package-private. Ordinary external rejection and positive typed TSX checks pass; native types and geometry stay public. |
-| `badge` | `src/ui/badge/badge.zi` | Pending |
-| `banner` | `src/ui/banner/banner.zi` | Pending |
-| `bitmap_image` | `src/ui/bitmap_image.zi` | Pending |
-| `box` | `src/ui/box/box.zi` | Pending |
-| `breadcrumb` | `src/ui/breadcrumb/breadcrumb.zi` | Pending |
+| `badge` | `src/ui/badge/badge.zi` | Typed composition through `tsx/badge`; the native widget implementation and its checked property/result types are retained. |
+| `banner` | `src/ui/banner/banner.zi` | Typed composition through `tsx/banner`; the native widget implementation and its checked property/result types are retained. |
+| `bitmap_image` | `src/ui/bitmap_image.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `box` | `src/ui/box/box.zi` | Typed composition through `tsx/box`; the native widget implementation and its checked property/result types are retained. |
+| `breadcrumb` | `src/ui/breadcrumb/breadcrumb.zi` | Typed composition through `tsx/breadcrumb`; the native widget implementation and its checked property/result types are retained. |
 | `button` | `src/ui/button/button.zi` | Native Draw and SubmitButton composition are package-private. Ordinary external rejection and positive typed TSX checks pass; native measurement remains public. |
-| `button_group` | `src/ui/buttongroup/buttongroup.zi` | Pending |
-| `card` | `src/ui/card/card.zi` | Pending |
-| `carousel` | `src/ui/carousel/carousel.zi` | Pending |
-| `checkbox` | `src/ui/checkbox/checkbox.zi` | Pending |
-| `chip` | `src/ui/chip/chip.zi` | Pending |
-| `clipboard` | `src/ui/clipboard.zi` | Pending |
-| `collapsible` | `src/ui/collapsible/collapsible.zi` | Pending |
-| `color_picker` | `src/ui/colorpicker/colorpicker.zi` | Pending |
-| `command_palette` | `src/ui/commandpalette/commandpalette.zi` | Pending |
-| `confirm_button` | `src/ui/confirmbutton/confirmbutton.zi` | Pending |
-| `confirm_popover` | `src/ui/confirmpopover/confirmpopover.zi` | Pending |
-| `context_menu` | `src/ui/contextmenu/contextmenu.zi` | Pending |
-| `control_props` | `src/ui/control_props.zi` | Pending |
-| `copy_button` | `src/ui/copybutton/copybutton.zi` | Pending |
-| `countdown` | `src/ui/countdown/countdown.zi` | Pending |
-| `cursor` | `src/ui/cursor_api.zi` | Pending |
-| `daylight` | `src/ui/daylight.zi` | Pending |
-| `direction_pad` | `src/ui/dpad/dpad.zi` | Pending |
+| `button_group` | `src/ui/buttongroup/buttongroup.zi` | Typed composition through `tsx/button_group`; the native widget implementation and its checked property/result types are retained. |
+| `card` | `src/ui/card/card.zi` | Typed composition through `tsx/card`; the native widget implementation and its checked property/result types are retained. |
+| `carousel` | `src/ui/carousel/carousel.zi` | Typed composition through `tsx/carousel`; the native widget implementation and its checked property/result types are retained. |
+| `checkbox` | `src/ui/checkbox/checkbox.zi` | Typed composition through `tsx/checkbox`; the native widget implementation and its checked property/result types are retained. |
+| `chip` | `src/ui/chip/chip.zi` | Typed composition through `tsx/chip`; the native widget implementation and its checked property/result types are retained. |
+| `clipboard` | `src/ui/clipboard.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `collapsible` | `src/ui/collapsible/collapsible.zi` | Typed composition through `tsx/collapsible`; the native widget implementation and its checked property/result types are retained. |
+| `color_picker` | `src/ui/colorpicker/colorpicker.zi` | Typed composition through `tsx/color_picker`; the native widget implementation and its checked property/result types are retained. |
+| `color_props` | `src/ui/color_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `command_palette` | `src/ui/commandpalette/commandpalette.zi` | Typed composition through `tsx/command_palette`; the native widget implementation and its checked property/result types are retained. |
+| `component` | `src/ui/component_runtime.zi` | Native component identity, state ownership and deterministic lifecycle; shared by the generic TSX component contract. |
+| `component_lifecycle` | `src/ui/component_lifecycle.zi` | Native component identity, state ownership and deterministic lifecycle; shared by the generic TSX component contract. |
+| `component_types` | `src/ui/component_types.zi` | Native component identity, state ownership and deterministic lifecycle; shared by the generic TSX component contract. |
+| `confirm_button` | `src/ui/confirmbutton/confirmbutton.zi` | Typed composition through `tsx/confirm_button`; the native widget implementation and its checked property/result types are retained. |
+| `confirm_popover` | `src/ui/confirmpopover/confirmpopover.zi` | Typed composition through `tsx/confirm_popover`; the native widget implementation and its checked property/result types are retained. |
+| `context_menu` | `src/ui/contextmenu/contextmenu.zi` | Typed composition through `tsx/context_menu`; the native widget implementation and its checked property/result types are retained. |
+| `control_props` | `src/ui/control_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `copy_button` | `src/ui/copybutton/copybutton.zi` | Typed composition through `tsx/copy_button`; the native widget implementation and its checked property/result types are retained. |
+| `countdown` | `src/ui/countdown/countdown.zi` | Typed composition through `tsx/countdown`; the native widget implementation and its checked property/result types are retained. |
+| `cursor` | `src/ui/cursor_api.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `daylight` | `src/ui/daylight.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `direction_pad` | `src/ui/dpad/dpad.zi` | Typed composition through `tsx/direction_pad`; the native widget implementation and its checked property/result types are retained. |
 | `dpi` | `src/ui/dpi.zi` | The same native density policy as `DPI`; this module is not a widget composition entry. |
-| `drawing_props` | `src/ui/drawing_props.zi` | Pending |
-| `dropdown` | `src/ui/dropdown/dropdown.zi` | Pending |
-| `elevation` | `src/ui/elevation.zi` | Pending |
-| `empty_state` | `src/ui/emptystate/emptystate.zi` | Pending |
-| `fieldset` | `src/ui/fieldset/fieldset.zi` | Pending |
-| `flow` | `src/ui/flow/flow.zi` | Pending |
-| `font_metrics` | `src/ui/font_metrics.zi` | Pending |
-| `frame_capture` | `src/ui/frame_capture.zi` | Pending |
-| `frame_input` | `src/ui/frame_input.zi` | Pending |
-| `frame_motion` | `src/ui/frame_motion.zi` | Pending |
-| `frame_pacing` | `src/ui/frame_pacing.zi` | Pending |
-| `frame_snapshot` | `src/ui/frame_snapshot.zi` | Pending |
-| `frame_transition` | `src/ui/frame_transition.zi` | Pending |
-| `geometry` | `src/ui/geometry.zi` | Pending |
-| `grid` | `src/ui/grid.zi` | Pending |
-| `grid_multi` | `src/ui/gridmulti/gridmulti.zi` | Pending |
-| `grid_props` | `src/ui/grid_props.zi` | Pending |
-| `guided_tour` | `src/ui/guidedtour/guidedtour.zi` | Pending |
-| `hold_button` | `src/ui/holdbutton/holdbutton.zi` | Pending |
-| `hover_card` | `src/ui/hovercard/hovercard.zi` | Pending |
-| `icon` | `src/ui/icon.zi` | Pending |
-| `image` | `src/ui/image/image_files.zi` | Pending |
-| `image_behavior` | `src/ui/image/image_behavior.zi` | Pending |
-| `image_mesh` | `src/ui/image/image_mesh.zi` | Pending |
-| `image_props` | `src/ui/image/image_props.zi` | Pending |
-| `image_raster` | `src/ui/image/image_raster.zi` | Pending |
-| `image_showing` | `src/ui/image/image_showing.zi` | Pending |
-| `inline_edit` | `src/ui/inlineedit/inlineedit.zi` | Pending |
-| `input_props` | `src/ui/input_props.zi` | Pending |
-| `input_protocol` | `src/ui/input_protocol.zi` | Pending |
+| `drawing_props` | `src/ui/drawing_props.zi` | Checked native drawing property types; `tsx/sortable` and custom painters use the same declarations. |
+| `dropdown` | `src/ui/dropdown/dropdown.zi` | Typed composition through `tsx/dropdown`; the native widget implementation and its checked property/result types are retained. |
+| `elevation` | `src/ui/elevation.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `empty_state` | `src/ui/emptystate/emptystate.zi` | Typed composition through `tsx/empty_state`; the native widget implementation and its checked property/result types are retained. |
+| `fieldset` | `src/ui/fieldset/fieldset.zi` | Typed composition through `tsx/fieldset`; the native widget implementation and its checked property/result types are retained. |
+| `flow` | `src/ui/flow/flow.zi` | Typed composition through `tsx/flow`; the native widget implementation and its checked property/result types are retained. |
+| `font_metrics` | `src/ui/font_metrics.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `frame_capture` | `src/ui/frame_capture.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_input` | `src/ui/frame_input.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_motion` | `src/ui/frame_motion.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_pacing` | `src/ui/frame_pacing.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_snapshot` | `src/ui/frame_snapshot.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_theme` | `src/ui/frame_theme.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `frame_transition` | `src/ui/frame_transition.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `geometry` | `src/ui/geometry.zi` | Native rectangle and geometry types, shared by typed component props, layout and custom drawing. |
+| `grid` | `src/ui/grid.zi` | Native layout measurement and geometry; application container composition is provided by `tsx/layout` and `tsx/grid`. |
+| `grid_multi` | `src/ui/gridmulti/gridmulti.zi` | Typed composition through `tsx/grid_multi`; the native widget implementation and its checked property/result types are retained. |
+| `grid_props` | `src/ui/grid_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `guided_tour` | `src/ui/guidedtour/guidedtour.zi` | Typed composition through `tsx/guided_tour`; the native widget implementation and its checked property/result types are retained. |
+| `hold_button` | `src/ui/holdbutton/holdbutton.zi` | Typed composition through `tsx/hold_button`; the native widget implementation and its checked property/result types are retained. |
+| `hover_card` | `src/ui/hovercard/hovercard.zi` | Typed composition through `tsx/hover_card`; the native widget implementation and its checked property/result types are retained. |
+| `icon` | `src/ui/icon.zi` | Typed composition through `tsx/icon`; the native widget implementation and its checked property/result types are retained. |
+| `image` | `src/ui/image/image_files.zi` | Typed composition through `tsx/image`; the native widget implementation and its checked property/result types are retained. |
+| `image_behavior` | `src/ui/image/image_behavior.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `image_mesh` | `src/ui/image/image_mesh.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `image_props` | `src/ui/image/image_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `image_raster` | `src/ui/image/image_raster.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `image_showing` | `src/ui/image/image_showing.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `inline_edit` | `src/ui/inlineedit/inlineedit.zi` | Typed composition through `tsx/inline_edit`; the native widget implementation and its checked property/result types are retained. |
+| `input_props` | `src/ui/input_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `input_protocol` | `src/ui/input_protocol.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
 | `joystick` | `src/ui/joystick/joystick.zi` | Native Draw, SwipeArea and SwipeFeedback composition are package-private. Ordinary external rejection and positive typed TSX checks pass; gesture types remain public. |
-| `key_input` | `src/ui/key_input.zi` | Pending |
-| `keycap` | `src/ui/keycap/keycap.zi` | Pending |
+| `key_input` | `src/ui/key_input.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
+| `keycap` | `src/ui/keycap/keycap.zi` | Typed composition through `tsx/keycap`; the native widget implementation and its checked property/result types are retained. |
 | `layout` | `src/ui/layout/layout.zi` | Native Group, Grid, Flow, Screen, Box and container-opening helpers are package-private. Ordinary external rejection and positive typed TSX checks pass for retained and hosted branches; measurement and placement policy stay public. |
-| `layout_motion` | `src/ui/layout_motion.zi` | Pending |
-| `link` | `src/ui/link/link.zi` | Pending |
+| `layout_motion` | `src/ui/layout_motion.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `link` | `src/ui/link/link.zi` | Typed composition through `tsx/link`; the native widget implementation and its checked property/result types are retained. |
 | `list_box` | `src/ui/listbox/listbox.zi` | Native Draw, ListBoxMulti and ViewStart/Row/ViewFinish composition are package-private. Ordinary external rejection and positive typed TSX checks pass; selection policy and types stay public. |
-| `list_item` | `src/ui/listitem/listitem.zi` | Pending |
-| `loading_indicator` | `src/ui/loading/loading.zi` | Pending |
-| `loading_screen` | `src/ui/loadingscreen/loadingscreen.zi` | Pending |
-| `markdown_editor` | `src/ui/markdown/markdown_editor.zi` | Pending |
-| `markdown_images` | `src/ui/markdown/markdown_images.zi` | Pending |
-| `markdown_preview` | `src/ui/markdown/markdown_preview.zi` | Pending |
-| `media_audio` | `src/ui/media_audio.zi` | Pending |
-| `menu` | `src/ui/menu/menu.zi` | Pending |
-| `modal` | `src/ui/modal/modal_frame.zi` | Pending |
-| `money_field` | `src/ui/moneyfield/moneyfield.zi` | Pending |
-| `motion` | `src/ui/motion.zi` | Pending |
-| `navigation` | `src/ui/navigation/navigation.zi` | Pending |
-| `navigation_bar_config` | `src/ui/navigation/navigation_config.zi` | Pending |
-| `notification` | `src/ui/notification.zi` | Pending |
-| `onboarding_checklist` | `src/ui/checklist/checklist.zi` | Pending |
-| `onboarding_checklist_task` | `src/ui/checklist/onboarding_checklist_task.zi` | Pending |
-| `one_time_code` | `src/ui/onetimecode/onetimecode.zi` | Pending |
+| `list_item` | `src/ui/listitem/listitem.zi` | Typed composition through `tsx/list_item`; the native widget implementation and its checked property/result types are retained. |
+| `loading_indicator` | `src/ui/loading/loading.zi` | Typed composition through `tsx/loading_indicator`; the native widget implementation and its checked property/result types are retained. |
+| `loading_screen` | `src/ui/loadingscreen/loadingscreen.zi` | Typed composition through `tsx/loading_screen`; the native widget implementation and its checked property/result types are retained. |
+| `markdown_editor` | `src/ui/markdown/markdown_editor.zi` | Typed composition through `tsx/markdown_editor`; the native widget implementation and its checked property/result types are retained. |
+| `markdown_images` | `src/ui/markdown/markdown_images.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `markdown_preview` | `src/ui/markdown/markdown_preview.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `media_audio` | `src/ui/media_audio.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `menu` | `src/ui/menu/menu.zi` | Typed composition through `tsx/menu`; the native widget implementation and its checked property/result types are retained. |
+| `modal` | `src/ui/modal/modal_frame.zi` | Typed composition through `tsx/modal`; the native widget implementation and its checked property/result types are retained. |
+| `money_field` | `src/ui/moneyfield/moneyfield.zi` | Typed composition through `tsx/money_field`; the native widget implementation and its checked property/result types are retained. |
+| `motion` | `src/ui/motion.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `navigation` | `src/ui/navigation/navigation.zi` | Typed composition through `tsx/navigation`; the native widget implementation and its checked property/result types are retained. |
+| `navigation_bar_config` | `src/ui/navigation/navigation_config.zi` | Typed `tsx/navigation_bar_config` composes the native navigation configuration with checked props. |
+| `notification` | `src/ui/notification.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `onboarding_checklist` | `src/ui/checklist/checklist.zi` | Typed composition through `tsx/onboarding_checklist`; the native widget implementation and its checked property/result types are retained. |
+| `onboarding_checklist_task` | `src/ui/checklist/onboarding_checklist_task.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `one_time_code` | `src/ui/onetimecode/onetimecode.zi` | Typed composition through `tsx/one_time_code`; the native widget implementation and its checked property/result types are retained. |
 | `overlay` | `src/ui/overlay/overlay.zi` | Native Draw and Popup composition are package-private in retained and hosted branches. Ordinary external rejection and positive typed TSX checks pass. |
 | `page` | `src/ui/page/page.zi` | Typed `tsx/page` composes Page, Section, Heading and ParagraphText through their real package-private implementations. Ordinary external rejection and positive typed TSX checks pass; geometry and spacing types remain public. |
-| `paint_matrix` | `src/ui/paint_matrix.zi` | Pending |
-| `paint_queue` | `src/ui/paint_queue.zi` | Pending |
-| `paint_transform` | `src/ui/paint_transform.zi` | Pending |
-| `paned_view` | `src/ui/panedview/panedview.zi` | Pending |
-| `pointer_input` | `src/ui/pointer_input.zi` | Pending |
-| `press` | `src/ui/press/press.zi` | Pending |
-| `progress` | `src/ui/progress/progress.zi` | Pending |
-| `progress_ring` | `src/ui/progressring/progressring.zi` | Pending |
-| `radio` | `src/ui/radio/radio.zi` | Pending |
-| `reorder` | `src/ui/reorder/reorder.zi` | Pending |
+| `paint_matrix` | `src/ui/paint_matrix.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `paint_queue` | `src/ui/paint_queue.zi` | Typed composition through `tsx/paint`; the native widget implementation and its checked property/result types are retained. |
+| `paint_transform` | `src/ui/paint_transform.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `paned_view` | `src/ui/panedview/panedview.zi` | Typed composition through `tsx/paned_view`; the native widget implementation and its checked property/result types are retained. |
+| `pointer_input` | `src/ui/pointer_input.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
+| `press` | `src/ui/press/press.zi` | Typed composition through `tsx/press`; the native widget implementation and its checked property/result types are retained. |
+| `progress` | `src/ui/progress/progress.zi` | Typed composition through `tsx/progress`; the native widget implementation and its checked property/result types are retained. |
+| `progress_ring` | `src/ui/progressring/progressring.zi` | Typed composition through `tsx/progress_ring`; the native widget implementation and its checked property/result types are retained. |
+| `radio` | `src/ui/radio/radio.zi` | Typed composition through `tsx/radio`; the native widget implementation and its checked property/result types are retained. |
+| `reorder` | `src/ui/reorder/reorder.zi` | Typed composition through `tsx/reorder`; the native widget implementation and its checked property/result types are retained. |
 | `router` | `src/ui/router.zi` | Native Router composition is package-private. Ordinary external rejection and positive typed TSX checks pass; navigation state and URL policy stay public. |
-| `router_props` | `src/ui/router_props.zi` | Pending |
-| `scene` | `src/ui/scene.zi` | Pending |
-| `scene_gltf` | `src/ui/scene_gltf.zi` | Pending |
-| `scene_render` | `src/ui/scene_render.zi` | Pending |
-| `scene_skin` | `src/ui/scene_skin.zi` | Pending |
-| `scene_vrm` | `src/ui/scene_vrm.zi` | Pending |
-| `scroll` | `src/ui/scroll/scroll.zi` | Pending |
-| `scroll_device` | `src/ui/scroll_device.zi` | Pending |
-| `scrub_field` | `src/ui/scrubfield/scrubfield.zi` | Pending |
-| `segmented_control` | `src/ui/segmented/segmented.zi` | Pending |
-| `selectable` | `src/ui/selectable/selectable.zi` | Pending |
-| `semantic` | `src/ui/semantic.zi` | Pending |
-| `separator` | `src/ui/separator/separator.zi` | Pending |
-| `session` | `src/ui/session.zi` | Pending |
-| `shader` | `src/ui/shader.zi` | Pending |
-| `shader_glsl` | `src/ui/shader_glsl.zi` | Pending |
+| `router_props` | `src/ui/router_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `scene` | `src/ui/scene.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `scene_gltf` | `src/ui/scene_gltf.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `scene_render` | `src/ui/scene_render.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `scene_skin` | `src/ui/scene_skin.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `scene_vrm` | `src/ui/scene_vrm.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `scroll` | `src/ui/scroll/scroll.zi` | Typed composition through `tsx/scroll`; the native widget implementation and its checked property/result types are retained. |
+| `scroll_device` | `src/ui/scroll_device.zi` | Native scale, zoom or scroll-device policy; shared by typed controls, hosts and custom drawing. |
+| `scrub_field` | `src/ui/scrubfield/scrubfield.zi` | Typed composition through `tsx/scrub_field`; the native widget implementation and its checked property/result types are retained. |
+| `segmented_control` | `src/ui/segmented/segmented.zi` | Typed composition through `tsx/segmented_control`; the native widget implementation and its checked property/result types are retained. |
+| `selectable` | `src/ui/selectable/selectable.zi` | Typed composition through `tsx/selectable`; the native widget implementation and its checked property/result types are retained. |
+| `semantic` | `src/ui/semantic.zi` | Native accessibility role types for the authoritative retained tree and custom widget implementations. |
+| `separator` | `src/ui/separator/separator.zi` | Typed composition through `tsx/separator`; the native widget implementation and its checked property/result types are retained. |
+| `session` | `src/ui/session.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `shader` | `src/ui/shader.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
+| `shader_glsl` | `src/ui/shader_glsl.zi` | Native optional scene, model, shader or rendering algorithms; custom drawing stays Ziran and selective imports retain package boundaries. |
 | `shape` | `src/ui/shape/shape.zi` | Native Draw, Circle, Ring and Triangle composition are package-private in retained and hosted branches. Ordinary external rejection and positive typed TSX checks pass. |
 | `sheet` | `src/ui/sheet/sheet.zi` | Native SheetBegin/Core/End composition is package-private in retained and hosted branches. Ordinary external rejection and positive typed TSX checks pass; state and focus policy remain public. |
-| `shortcut_recorder` | `src/ui/shortcutrecorder/shortcutrecorder.zi` | Pending |
-| `skeleton` | `src/ui/skeleton/skeleton.zi` | Pending |
+| `shortcut_recorder` | `src/ui/shortcutrecorder/shortcutrecorder.zi` | Typed composition through `tsx/shortcut_recorder`; the native widget implementation and its checked property/result types are retained. |
+| `skeleton` | `src/ui/skeleton/skeleton.zi` | Typed composition through `tsx/skeleton`; the native widget implementation and its checked property/result types are retained. |
 | `slider` | `src/ui/slider/slider.zi` | Native Draw and DiscreteSlider composition are package-private in retained and hosted branches. Ordinary external rejection and positive typed TSX checks pass. |
 | `sortable` | `src/ui/sortable/sortable.zi` | Native Item and Indicator composition are package-private. Ordinary external rejection and positive typed TSX checks pass; reorder policy and types remain public. |
-| `spinbox` | `src/ui/spinbox/spinbox.zi` | Pending |
-| `style` | `src/ui/style.zi` | Pending |
-| `style_motion` | `src/ui/style_motion.zi` | Pending |
-| `style_sheet` | `src/ui/style_sheet.zi` | Pending |
-| `surface` | `src/ui/surface.zi` | Pending |
-| `svg_icon` | `src/ui/svgicon/svgicon.zi` | Pending |
-| `svg_shape` | `src/ui/svg_shape.zi` | Pending |
-| `swipe` | `src/ui/swipe.zi` | Pending |
-| `swipe_props` | `src/ui/swipe_props.zi` | Pending |
-| `swipe_row` | `src/ui/swiperow/swiperow.zi` | Pending |
-| `system_clipboard` | `src/ui/system_clipboard.zi` | Pending |
-| `system_theme` | `src/ui/system_theme.zi` | Pending |
-| `tab_bar` | `src/ui/tabs/tabs.zi` | Pending |
-| `tag_input` | `src/ui/taginput/taginput.zi` | Pending |
-| `text` | `src/ui/text/text.zi` | Pending |
-| `text_align` | `src/ui/text_align.zi` | Pending |
-| `text_area` | `src/ui/textarea/textarea.zi` | Pending |
-| `text_context_menu` | `src/ui/text_context_menu.zi` | Pending |
-| `text_field` | `src/ui/textfield/textfield.zi` | Pending |
-| `text_host` | `src/ui/text_host.zi` | Pending |
-| `text_input` | `src/ui/text_input.zi` | Pending |
-| `text_input_platform` | `src/ui/text_input_platform.zi` | Pending |
-| `text_layout` | `src/ui/text_layout.zi` | Pending |
-| `text_measure` | `src/ui/text/text_measure.zi` | Pending |
-| `text_props` | `src/ui/text/text_props.zi` | Pending |
-| `text_request` | `src/ui/text_request.zi` | Pending |
-| `text_selection` | `src/ui/text_selection_widget.zi` | Pending |
-| `text_style` | `src/ui/text/text_style.zi` | Pending |
-| `text_typeface` | `src/ui/text_typeface.zi` | Pending |
-| `theme` | `src/ui/theme.zi` | Pending |
-| `tile_map` | `src/ui/tilemap/tilemap.zi` | Pending |
-| `time_picker` | `src/ui/timepicker/timepicker.zi` | Pending |
-| `timeline` | `src/ui/timeline/timeline.zi` | Pending |
-| `title_bar` | `src/ui/titlebar/titlebar.zi` | Pending |
-| `toast` | `src/ui/toast/toast.zi` | Pending |
-| `toggle` | `src/ui/toggle/toggle.zi` | Pending |
-| `toggle_measure` | `src/ui/toggle/toggle_measure.zi` | Pending |
-| `toolbar` | `src/ui/toolbar/toolbar.zi` | Pending |
-| `tooltip` | `src/ui/tooltip/tooltip.zi` | Pending |
-| `tooltip_common` | `src/ui/tooltip_common.zi` | Pending |
-| `touch_replay` | `src/ui/touch_replay.zi` | Pending |
-| `transition` | `src/ui/transition.zi` | Pending |
-| `tree` | `src/ui/tree.zi` | Pending |
-| `tree_frame` | `src/ui/tree_frame.zi` | Pending |
-| `tree_input` | `src/ui/tree_input.zi` | Pending |
-| `typeface_source` | `src/ui/typeface_source.zi` | Pending |
-| `vector_path` | `src/ui/vector_path.zi` | Pending |
-| `view_transform` | `src/ui/view_transform.zi` | Pending |
-| `watercolor` | `src/ui/watercolor.zi` | Pending |
-| `widget_kind` | `src/ui/widget_kind.zi` | Pending |
-| `widget_palette` | `src/ui/widget_palette.zi` | Pending |
-| `window` | `src/ui/window.zi` | Pending |
-| `window_chrome` | `src/ui/window_chrome/window_chrome.zi` | Pending |
-| `window_flags` | `src/ui/window_flags.zi` | Pending |
-| `workspace_pager` | `src/ui/workspace_pager/workspace_pager.zi` | Pending |
-| `zoom` | `src/ui/zoom.zi` | Pending |
+| `spinbox` | `src/ui/spinbox/spinbox.zi` | Typed composition through `tsx/spinbox`; the native widget implementation and its checked property/result types are retained. |
+| `style` | `src/ui/style.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `style_motion` | `src/ui/style_motion.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `style_sheet` | `src/ui/style_sheet.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `surface` | `src/ui/surface.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `svg_icon` | `src/ui/svgicon/svgicon.zi` | Typed composition through `tsx/svg_icon`; the native widget implementation and its checked property/result types are retained. |
+| `svg_shape` | `src/ui/svg_shape.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `swipe` | `src/ui/swipe.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
+| `swipe_props` | `src/ui/swipe_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `swipe_row` | `src/ui/swiperow/swiperow.zi` | Typed composition through `tsx/swipe_row`; the native widget implementation and its checked property/result types are retained. |
+| `system_clipboard` | `src/ui/system_clipboard.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `system_palette` | `src/ui/system_palette.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `system_palette_host` | `src/ui/system_palette_host.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `system_theme` | `src/ui/system_theme.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `tab_bar` | `src/ui/tabs/tabs.zi` | Typed composition through `tsx/tab_bar`; the native widget implementation and its checked property/result types are retained. |
+| `tag_input` | `src/ui/taginput/taginput.zi` | Typed composition through `tsx/tag_input`; the native widget implementation and its checked property/result types are retained. |
+| `text` | `src/ui/text/text.zi` | Typed composition through `tsx/text`; the native widget implementation and its checked property/result types are retained. |
+| `text_align` | `src/ui/text_align.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `text_area` | `src/ui/textarea/textarea.zi` | Typed composition through `tsx/text_area`; the native widget implementation and its checked property/result types are retained. |
+| `text_context_menu` | `src/ui/text_context_menu.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_field` | `src/ui/textfield/textfield.zi` | Typed composition through `tsx/text_field`; the native widget implementation and its checked property/result types are retained. |
+| `text_host` | `src/ui/text_host.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `text_input` | `src/ui/text_input.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_input_platform` | `src/ui/text_input_platform.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `text_layout` | `src/ui/text_layout.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_measure` | `src/ui/text/text_measure.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_props` | `src/ui/text/text_props.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `text_request` | `src/ui/text_request.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `text_selection` | `src/ui/text_selection_widget.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_style` | `src/ui/text/text_style.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `text_typeface` | `src/ui/text_typeface.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `theme` | `src/ui/theme.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `tile_map` | `src/ui/tilemap/tilemap.zi` | Typed composition through `tsx/tile_map`; the native widget implementation and its checked property/result types are retained. |
+| `time_picker` | `src/ui/timepicker/timepicker.zi` | Typed composition through `tsx/time_picker`; the native widget implementation and its checked property/result types are retained. |
+| `timeline` | `src/ui/timeline/timeline.zi` | Typed composition through `tsx/timeline`; the native widget implementation and its checked property/result types are retained. |
+| `title_bar` | `src/ui/titlebar/titlebar.zi` | Typed composition through `tsx/title_bar`; the native widget implementation and its checked property/result types are retained. |
+| `toast` | `src/ui/toast/toast.zi` | Typed composition through `tsx/toast`; the native widget implementation and its checked property/result types are retained. |
+| `toggle` | `src/ui/toggle/toggle.zi` | Typed composition through `tsx/toggle`; the native widget implementation and its checked property/result types are retained. |
+| `toggle_measure` | `src/ui/toggle/toggle_measure.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `toolbar` | `src/ui/toolbar/toolbar.zi` | Typed composition through `tsx/toolbar`; the native widget implementation and its checked property/result types are retained. |
+| `tooltip` | `src/ui/tooltip/tooltip.zi` | Typed composition through `tsx/tooltip`; the native widget implementation and its checked property/result types are retained. |
+| `tooltip_common` | `src/ui/tooltip_common.zi` | Native text preparation, editing, selection or popup policy; the corresponding typed text and overlay controls share these implementations. |
+| `touch_replay` | `src/ui/touch_replay.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
+| `transition` | `src/ui/transition.zi` | Native theme, styling, animation or layout policy; typed TSX controls use these same tokens and algorithms. |
+| `tree` | `src/ui/tree.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `tree_frame` | `src/ui/tree_frame.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `tree_input` | `src/ui/tree_input.zi` | Native input sampling, routing or replay policy; used by the same retained tree as TSX composition. |
+| `typeface_source` | `src/ui/typeface_source.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `vector_path` | `src/ui/vector_path.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `view_transform` | `src/ui/view_transform.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `watercolor` | `src/ui/watercolor.zi` | Native custom drawing, image preparation or transform types and algorithms; callable through checked TSX imports and retained in Ziran. |
+| `widget_kind` | `src/ui/widget_kind.zi` | Native retained-tree, frame, paint or session infrastructure; shared by hosts and typed components, with no second application screen API. |
+| `widget_palette` | `src/ui/widget_palette.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `window` | `src/ui/window.zi` | Native platform, resource or asynchronous service interface; models and hosts retain these checked operations. |
+| `window_chrome` | `src/ui/window_chrome/window_chrome.zi` | Typed composition through `tsx/window_chrome`; the native widget implementation and its checked property/result types are retained. |
+| `window_flags` | `src/ui/window_flags.zi` | Checked native property, enum or measurement types; imported directly by typed TSX and native implementations. |
+| `workspace_pager` | `src/ui/workspace_pager/workspace_pager.zi` | Typed composition through `tsx/workspace_pager`; the native widget implementation and its checked property/result types are retained. |
+| `zoom` | `src/ui/zoom.zi` | Native scale, zoom or scroll-device policy; shared by typed controls, hosts and custom drawing. |
 
 ## Preserved benchmark evidence
 
