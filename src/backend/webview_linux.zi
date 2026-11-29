@@ -1,7 +1,8 @@
 // Optional transport to Kryon's reusable WebKit island: an exact owned child
 // process, bounded JSON packets, literal argv, no shell and no listening
 // port. The staged script and pages live beside the player executable, or
-// where KRYON_WEBVIEW_ASSETS names them.
+// where KRYON_WEBVIEW_ASSETS names them. In-process hosts explicitly set
+// the platform library resource directory instead of the Runner directory.
 #import "std/byte_text_linux"
 #import "std/c_string"
 #import "std/text"
@@ -76,6 +77,15 @@ WebViewCloseHost :: () {
     if handle >= 0 { CloseFd(handle) }; if transport >= 0 { CloseFd(transport) }
     pid = 0; handle = -1; transport = -1; last_x = -1
 }
+host_directory: [4096]u8;
+host_directory_size: s64;
+// The native platform library supplies its own resource location.
+WebViewHostDirectory :: (directory: string) -> bool {
+    if directory.count == 0 || directory[directory.count - 1] != cast(u8)47 ||
+        !CopyCString(directory, host_directory[:]) { return false }
+    host_directory_size = directory.count
+    return true
+}
 assets_size: s64;
 AssetsFromExecutable :: (directory_bytes: []u8) -> bool {
     if directory_bytes.count > 4080 { return false }
@@ -95,7 +105,14 @@ WebViewOpenHost :: (content: string, x: s32, y: s32, width: s32, height: s32) ->
     }
     info: Background.BackgroundInfo; if !Background.BackgroundConnection(*info) { return false }
     path: [4096]u8; link: [32]u8; unused CopyCString("/proc/self/exe", link[:]);
-    size := ReadLink(*link[0], *path[0], 4095); if size <= 0 { return false }
+    size: s64
+    if host_directory_size > 0 {
+        size = host_directory_size
+        for index: 0..size - 1 { path[index] = host_directory[index] }
+    } else {
+        size = ReadLink(*link[0], *path[0], 4095)
+    }
+    if size <= 0 { return false }
     end := size - 1; while end >= 0 && path[end] != cast(u8)47 { end -= 1 }
     if end < 0 { return false }
     script := Join(TextFromBytes(path[:end + 1]), "kryon-island.py"); script_bytes: [4096]u8;

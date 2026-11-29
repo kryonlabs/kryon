@@ -1,0 +1,15 @@
+// Platform callbacks only. ZX Runner owns and executes the native instance.
+Desktop :: #import "kryon/desktop_zx";
+#import "std/bundle_host"
+#program_export "ZxPlatformVersion"
+Version :: () -> u32 { return 1 }
+#program_export "ZxPlatformProvides"
+Provides :: (module: *u8, function: *u8) -> s32 { return Desktop.PlatformProvides(module, function) }
+#program_export "ZxPlatformOpen"
+Open :: (bundle: *void, path: *u8, argc: s32, argv: **u8) -> *void { return Desktop.PlatformOpen(bundle, path, argc, argv) }
+#program_export "ZxPlatformCall"
+Call :: (context: *void, module: *u8, function: *u8, arguments: *HostValue, count: s32, result: *HostValue) -> s32 {
+    return Desktop.PlatformCall(context, module, function, arguments, count, result)
+}
+#program_export "ZxPlatformClose"
+Close :: (context: *void) -> s32 { return Desktop.PlatformClose(context) }

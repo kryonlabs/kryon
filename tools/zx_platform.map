@@ -1,0 +1,9 @@
+{
+    global:
+        ZxPlatformVersion;
+        ZxPlatformProvides;
+        ZxPlatformOpen;
+        ZxPlatformCall;
+        ZxPlatformClose;
+    local: *;
+};

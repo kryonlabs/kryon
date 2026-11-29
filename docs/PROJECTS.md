@@ -50,7 +50,7 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "bbaac5e493973e616e90f1f7ac84dfeb32134194"
+ref = "1c0c6c3c2679806adf7ac9d57e7e6f8bbb897aec"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
@@ -371,7 +371,9 @@ All four project templates include this profile.
 After downloading that file, `ziran run app.zx` works without the app's source,
 manifest, lock, or compiler-generated native code. Install the player with
 `make install-user` in Kryon; this also registers the provider with Ziran.
-The player needs SDL2, Cairo and FreeType. `kryon run app.zx` forwards to the
+For file-manager and Store launches, `zx app.zx` executes the local bundle
+inside ZX Runner using the installed in-process desktop platform library.
+The desktop host needs SDL2, Cairo and FreeType. `kryon run app.zx` forwards to the
 same Ziran runner.
 For a custom install prefix, add its `share/ziran/hosts` directory to
 `ZIRAN_HOST_PATH` or its `share` directory to `XDG_DATA_DIRS`.

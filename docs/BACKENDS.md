@@ -19,6 +19,21 @@ backend = "desktop"
 Run `ziran tool kryon build` or `ziran tool kryon run` from the application.
 See [Ziran projects](PROJECTS.md) for the complete package manifest.
 
+## ZX Runner desktop platform
+
+`make install-user` installs `libkryon-zx-platform.so` and an exact-runtime
+`kryon-desktop.platform` registration for Ziran's `zx app.zx` command. Runner
+loads this library into its own process, owns the native bundle instance and
+executes the app's event loop. The library supplies desktop drawing, input,
+media, asset and app-document callbacks, then releases its host resources when
+Runner closes the instance. It does not launch the desktop player or a website
+and does not embed a second Ziran runtime.
+
+`make zx-platform` builds the callback library from the current tree. Update
+Ziran and reinstall this platform together so their runtime identities agree.
+The separate `.host` player registration remains the explicit `ziran run`
+protocol; ZX Runner does not execute it.
+
 ## Renderer artifacts in build scripts
 
 The package exports `renderer-desktop`, `renderer-desktop-windows` and `renderer-web`

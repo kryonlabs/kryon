@@ -180,6 +180,8 @@ PlayerPrepareLocal :: (player: *Player, bundle: *void, bundle_path: string) -> b
 }
 
 #load "bundle_player_shared.zi";
+#load "desktop_zx_platform.zi";
+#scope_module
 
 Supported :: (module: string, function: string) -> bool {
     if Native.Provides(module, function) { return true }

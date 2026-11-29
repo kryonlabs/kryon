@@ -39,6 +39,11 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Install a desktop platform callback library for ZX Runner, so local app
+  bundles execute inside Runner with native windows, input and media. Locate
+  embedded WebView resources beside the platform library and clean them up
+  when the app closes.
+
 - Keep Go shader sources pinned until OpenGL finishes copying them, avoiding
   a cgo pointer panic when a GPU scene is first prepared.
 

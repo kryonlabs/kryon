@@ -76,3 +76,28 @@ $(WINDOW_HOST): $(wildcard $(KRYON_DIR)/src/backend/*.zi) $(shell find $(KRYON_D
 		-I$(ZIRAN_DIR)/include -I$(WINDOW_HOST_DIR) $(WINDOW_HOST_DIR)/*.c -Wl,--gc-sections \
 		$$(pkg-config --libs $(PLAYER_PACKAGES)) -lm -lpthread -ldl -o "$$temporary" && \
 		chmod 755 "$$temporary" && mv "$$temporary" $@
+
+# In-process HostValue callbacks for ZX Runner. Resolve the bundle runtime API
+# from Runner; never link a second libziran runtime into this library.
+ZX_PLATFORM_DIR := $(KRYON_DIR)/build/zx-platform
+ZX_PLATFORM := $(KRYON_DIR)/build/lib/libkryon-zx-platform.so
+.PHONY: zx-platform
+zx-platform: $(ZX_PLATFORM) zx-platform-stage
+$(ZX_PLATFORM): $(PLAYER_SOURCES) $(KRYON_DIR)/tools/zx_platform.zi $(KRYON_DIR)/tools/zx_platform.map $(KRYON_DIR)/mk/zx-player.mk $(KRYON_DIR)/ziran.toml $(KRYON_DIR)/ziran.lock $(ZIRAN) $(OPUS_A)
+	mkdir -p $(ZX_PLATFORM_DIR) $(KRYON_DIR)/build/lib
+	cd "$(KRYON_DIR)" && $(ZIRAN) build --project --target=c --prune-stale $(PLAYER_TARGET) --root $(KRYON_DIR)/tools \
+		-o $(ZX_PLATFORM_DIR) $(KRYON_DIR)/tools/zx_platform.zi
+	@temporary=$$(mktemp $(KRYON_DIR)/build/lib/libkryon-zx-platform.XXXXXX); \
+		trap 'rm -f "$$temporary"' EXIT; \
+		$(CC) -std=c99 -pedantic-errors -O2 -fPIC -shared -ffunction-sections -fdata-sections \
+		-I$(ZIRAN_DIR)/include -I$(ZX_PLATFORM_DIR) $(ZX_PLATFORM_DIR)/*.c $(OPUS_A) $(PLAYER_LDFLAGS) -Wl,--version-script=$(KRYON_DIR)/tools/zx_platform.map \
+		$$(pkg-config --libs $(PLAYER_PACKAGES)) $(PLAYER_HTTP_LIBS) -lm -lpthread -ldl -o "$$temporary" && \
+		chmod 755 "$$temporary" && mv "$$temporary" $@
+
+.PHONY: zx-platform-stage
+zx-platform-stage:
+	mkdir -p $(KRYON_DIR)/build/lib/webview-assets
+	cp $(KRYON_DIR)/scripts/island.py $(KRYON_DIR)/build/lib/kryon-island.py
+	cp $(KRYON_DIR)/assets/webview/bridge.js $(KRYON_DIR)/assets/webview/island.css \
+		$(KRYON_DIR)/assets/webview/scene.html $(KRYON_DIR)/assets/webview/scene.js \
+		$(KRYON_DIR)/build/lib/webview-assets/

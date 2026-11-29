@@ -1,0 +1,132 @@
+// Native host lifecycle for a bundle instance owned by ZX Runner.
+// This library never instantiates or runs the application.
+#scope_module
+PlatformAllocate :: (count: usize, size: usize) -> *void #foreign libc "calloc";
+PlatformFree :: (memory: *void) #foreign libc "free";
+PlatformLocation :: struct { path: *u8; base: *void; symbol: *u8; address: *void }
+PlatformLocate :: (address: *void, location: *PlatformLocation) -> s32 #foreign libc "dladdr";
+PlatformCopy :: (destination: *void, source: *void, size: usize) -> *void #foreign libc "memcpy";
+PlatformState :: struct {
+    player: Player
+    directory: s32
+    temporary: [4096]u8
+    assets: bool
+    desktop: bool
+}
+
+#scope_export
+PlatformProvides :: (module: *u8, function: *u8) -> s32 {
+    return ifx Supported(TextFromCString(module), TextFromCString(function)) then 1 else 0
+}
+
+PlatformClose :: (context: *void) -> s32 {
+    state := cast(*PlatformState)context
+    if state == null { return 0 }
+    player := *state.player
+    ok := true
+    if state.desktop && SessionValid(player.input) && CaptureRequested() { ok = CaptureConfigured() }
+    if SessionValid(player.input) {
+        TreeInputReset(player.input)
+        unused SessionClose(player.input)
+    }
+    BundleMediaClose(*player.media)
+    VecFree(player.guest.answer)
+    if player.local_open {
+        AppFilesClose(*player.local.files)
+        AppFileFree(player.local.read_value)
+        AppFileFree(player.local_directory)
+    }
+    if state.desktop {
+        Video.VideoStopHost()
+        #if OS == .LINUX {
+            DesktopMedia.DesktopMediaClose()
+            WebView.WebViewCloseHost()
+            Service.CloseService()
+        }
+        CloseDesktop()
+    }
+    if state.directory >= 0 {
+        if RestoreDirectory(state.directory) != 0 { ok = false }
+        unused CloseDirectoryDescriptor(state.directory)
+    }
+    if state.assets && !RemoveAssetDirectory(TextFromCString(*state.temporary[0])) { ok = false }
+    PlatformFree(context)
+    return ifx ok then 1 else 0
+}
+
+PlatformOpen :: (bundle: *void, path: *u8, argc: s32, argv: **u8) -> *void {
+    state := cast(*PlatformState)PlatformAllocate(1, size_of(PlatformState))
+    if state == null { return null }
+    state.directory = -1
+    player := *state.player
+    bundle_path := TextFromCString(path)
+    ProgramTitleFor(bundle_path)
+    dot := u8.[46, 0]
+    state.directory = SaveDirectory(*dot[0], 0)
+    if state.directory < 0 { unused PlatformClose(cast(*void)state); return null }
+    unused SetDirectoryFlags(state.directory, SET_FD_FLAGS, CLOSE_ON_EXEC)
+    slash := bundle_path.count - 1
+    while slash >= 0 && bundle_path[slash] != cast(u8)47 { slash -= 1 }
+    if slash >= 0 {
+        directory: [4096]u8
+        parent := bundle_path[0:slash]
+        if slash == 0 { parent = "/" }
+        if !CopyCString(parent, directory[:]) || ChangeDirectory(*directory[0]) != 0 {
+            unused PlatformClose(cast(*void)state); return null
+        }
+    }
+    player.media.bundle = bundle
+    player.guest.bundle = bundle
+    player.guest.argc = argc
+    player.guest.argv = argv
+    player.ui = DeclaresPackage(bundle, "frames_zx")
+    ready := PrepareInput(player)
+    #if OS == .LINUX {
+        if ready && DeclaresPackage(bundle, "webview") {
+            call: HostCall = PlatformCall
+            address: *void
+            unused PlatformCopy(cast(*void)*address, cast(*void)*call, size_of(*void))
+            location: PlatformLocation
+            ready = PlatformLocate(address, *location) != 0 && location.path != null
+            if ready {
+                library_path := TextFromCString(location.path)
+                end := library_path.count - 1
+                while end >= 0 && library_path[end] != cast(u8)47 { end -= 1 }
+                ready = end >= 0
+                if ready { ready = WebView.WebViewHostDirectory(library_path[:end + 1]) }
+            }
+        }
+    }
+    if ready && DeclaresPackage(bundle, "app_context") {
+        ready = PlayerPrepareLocal(player, bundle, bundle_path)
+    }
+    if ready && BundleAssets(bundle) > cast(u64)0 {
+        ready = TemporaryAssets(state.temporary[:])
+        if ready {
+            state.assets = true
+            ready = ExtractAssets(bundle, TextFromCString(*state.temporary[0])) &&
+                ChangeDirectory(*state.temporary[0]) == 0
+        }
+    }
+    if ready && player.ui {
+        state.desktop = true
+        ready = OpenDesktop()
+        if ready {
+            player.input = SessionOpen()
+            ready = SessionValid(player.input)
+        }
+    }
+    if !ready {
+        print("zx: desktop platform initialization failed\n")
+        unused PlatformClose(cast(*void)state)
+        return null
+    }
+    return cast(*void)state
+}
+
+PlatformCall :: (context: *void, module: *u8, function: *u8,
+    arguments: *HostValue, count: s32, result: *HostValue) -> s32 {
+    state := cast(*PlatformState)context
+    if state == null { return 0 }
+    return PlayerCall(cast(*void)(*state.player), module, function, arguments, count, result)
+}

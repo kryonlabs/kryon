@@ -600,7 +600,7 @@ $(HOST_REGISTRY)/kryon-desktop.host: $(PLAYER) $(ZIRAN_BIN)
 	@mv -f "$@.new" "$@"
 
 PREFIX ?= $(HOME)/.local
-install-user: build/bin/kryon zx-player zx-window-host
+install-user: build/bin/kryon zx-player zx-window-host zx-platform
 	mkdir -p "$(PREFIX)/bin"
 	cp build/bin/kryon "$(PREFIX)/bin/kryon.new"
 	mv -f "$(PREFIX)/bin/kryon.new" "$(PREFIX)/bin/kryon"
@@ -616,6 +616,8 @@ install-user: build/bin/kryon zx-player zx-window-host
 		"$(PREFIX)/lib/kryon/webview-assets/"
 	cp $(WINDOW_HOST) "$(PREFIX)/lib/kryon/libkryon-desktop.so.new"
 	mv -f "$(PREFIX)/lib/kryon/libkryon-desktop.so.new" "$(PREFIX)/lib/kryon/libkryon-desktop.so"
+	cp $(ZX_PLATFORM) "$(PREFIX)/lib/kryon/libkryon-zx-platform.so.new"
+	mv -f "$(PREFIX)/lib/kryon/libkryon-zx-platform.so.new" "$(PREFIX)/lib/kryon/libkryon-zx-platform.so"
 	$(RM) "$(PREFIX)/lib/kryon/libkryon-pixmap.so"
 	mkdir -p "$(PREFIX)/share/ziran/hosts"
 	@provider=$$(CDPATH= cd -- "$(PREFIX)/lib/kryon" && pwd -P) && \
@@ -625,6 +627,10 @@ install-user: build/bin/kryon zx-player zx-window-host
 	@library=$$(CDPATH= cd -- "$(PREFIX)/lib/kryon" && pwd -P) && \
 		printf '%s/libkryon-desktop.so\n' "$$library" > "$(PREFIX)/share/ziran/hosts/kryon-desktop.library.new"
 	mv -f "$(PREFIX)/share/ziran/hosts/kryon-desktop.library.new" "$(PREFIX)/share/ziran/hosts/kryon-desktop.library"
+	@library=$$(CDPATH= cd -- "$(PREFIX)/lib/kryon" && pwd -P) && \
+		identity=$$("$(ZIRAN_BIN)" version --identity) && \
+		printf '%s/libkryon-zx-platform.so\nziran %s\n' "$$library" "$$identity" > "$(PREFIX)/share/ziran/hosts/kryon-desktop.platform.new"
+	mv -f "$(PREFIX)/share/ziran/hosts/kryon-desktop.platform.new" "$(PREFIX)/share/ziran/hosts/kryon-desktop.platform"
 	$(RM) "$(PREFIX)/share/ziran/hosts/kryon-pixmap.library"
 	$(RM) "$(PREFIX)/bin/zib"
 
