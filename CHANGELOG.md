@@ -195,6 +195,12 @@ The earlier layout changes also apply:
 - Open native apps through `kryon.code-workspace` and use the current
   `js/ts.validate.enabled` setting, including multi-root workspace folders.
 
+- Antialias rounded desktop GPU borders and large fills; preserve device-pixel
+  edge coverage on clipped rounded fills and outlines.
+
+- Return from `PauseDesktop` immediately once the frame requested quit or
+  close, so exiting apps stop waiting on the idle event timeout.
+
 - Configure VS Code and TSX starters to use built-in TypeScript React editing
   with native Ziran diagnostics, rather than JavaScript/React assumptions.
   Document why native syntax and checked imports need the Ziran extension
