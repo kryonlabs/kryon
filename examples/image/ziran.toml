@@ -30,12 +30,12 @@ assets = "assets"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "f2156efb5b62e55e8514e235d60841088c7049b1"
+ref = "71a62c5a0d94960863338b25e8927eb1a78baae0"
 
 [dependencies.plot]
 git = "https://git.waozi.xyz/kryonlabs/plot.git"
-ref = "c46c8d44eb465f5caf0a3cd0b7f89061a9903fea"
+ref = "e25bad10974a469cd2c8554c7188d0c006dc27f8"
 
 [dependencies.data_views]
 git = "https://git.waozi.xyz/kryonlabs/data-views.git"
-ref = "22b4a08d9fdf776517cb7f9e5bbc8d32cf33d549"
+ref = "239b593496354122ada2b163ad4b3c845045d02b"

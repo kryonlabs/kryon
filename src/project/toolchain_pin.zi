@@ -9,9 +9,9 @@ KryonZiranRef :: "bbaac5e493973e616e90f1f7ac84dfeb32134194";
 // built on one Kryon, so an app pins the same one; `kryon upgrade` moves an
 // app to this set.
 KryonGit :: "https://git.waozi.xyz/kryonlabs/kryon.git";
-KryonRef :: "f2156efb5b62e55e8514e235d60841088c7049b1";
+KryonRef :: "71a62c5a0d94960863338b25e8927eb1a78baae0";
 KryonCssGit :: "https://git.waozi.xyz/kryonlabs/css.git";
-KryonCssRef :: "c65010b8342555912c82c06f01ff18bca62def89";
+KryonCssRef :: "c536d337938da292622569d0c48c639bb9ab1edc";
 
 // A manifest table's git and ref, as `kryon init` and `kryon upgrade` set them.
 TablePin :: struct {
