@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Copy and compare GPU geometry snapshots within native Go, including mesh
+  records with borrowed shader bindings, without crossing cgo with Go pointers.
+
 - Install a desktop platform callback library for ZX Runner, so local app
   bundles execute inside Runner with native windows, input and media. Locate
   embedded WebView resources beside the platform library and clean them up

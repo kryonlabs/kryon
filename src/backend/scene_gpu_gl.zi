@@ -144,8 +144,10 @@ RawDrawElements :: (kind: u32, count: s32, index_type: u32, offset: *void) #fore
 RawReadPixels :: (x: s32, y: s32, width: s32, height: s32, format: u32, kind: u32, data: *void) #foreign gl "glReadPixels";
 RawPixelStore :: (name: u32, value: s32) #foreign gl "glPixelStorei";
 RawFinish :: () #foreign gl "glFinish";
+#if TARGET != .GO {
 RawCompareMemory :: (a: *void, b: *void, bytes: usize)->s32 #foreign c "memcmp";
 RawCopyMemory :: (a: *void, b: *void, bytes: usize)->*void #foreign c "memcpy";
+}
 
 #if OS != .WEB {
 #if !SCENE_GPU_ANDROID {
@@ -279,8 +281,33 @@ TimerProcAddress :: (name: string) -> *void {
 }
 PixelStore :: (name: u32, value: s32)  {RawPixelStore(name,value)}
 Finish :: ()  {RawFinish()}
-CompareMemory :: (a: *void, b: *void, bytes: usize) ->s32 {return RawCompareMemory(a,b,bytes)}
-CopyMemory :: (a: *void, b: *void, bytes: usize) ->*void {return RawCopyMemory(a,b,bytes)}
+// Geometry snapshots compare opaque representations, including borrowed shader
+// bindings. Inspect those bytes within Go; passing pointer-bearing records to
+// libc would cross cgo with their unpinned pointees. Snapshots never own or
+// dereference the copied bindings.
+CompareMemory :: (a: *void, b: *void, bytes: usize) ->s32 {
+ #if TARGET == .GO {
+  left:=cast(*u8)a;right:=cast(*u8)b
+  at: usize
+  while at<bytes {
+   if left[at]!=right[at] {return cast(s32)left[at]-cast(s32)right[at]}
+   at+=1
+  }
+  return 0
+ } else {
+  return RawCompareMemory(a,b,bytes)
+ }
+}
+CopyMemory :: (a: *void, b: *void, bytes: usize) ->*void {
+ #if TARGET == .GO {
+  destination:=cast(*u8)a;source:=cast(*u8)b
+  at: usize
+  while at<bytes {destination[at]=source[at];at+=1}
+  return a
+ } else {
+  return RawCopyMemory(a,b,bytes)
+ }
+}
 
 #if OS != .WEB {
 SavedContext :: struct {
