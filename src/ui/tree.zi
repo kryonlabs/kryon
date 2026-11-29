@@ -818,7 +818,7 @@ NodeGeometry :: struct {
         // A column advances by its child's height and a row by its width: a
         // widget that sizes itself along that axis is placed when it submits.
         kind := trees[slot].submitted[parent].kind
-        if kind == cast(s32)WidgetKindColumn && bounds.height <= 0.0 { return bounds }
+        if (kind == cast(s32)WidgetKindColumn || kind == cast(s32)WidgetKindCard) && bounds.height <= 0.0 { return bounds }
         if kind == cast(s32)WidgetKindRow && bounds.width <= 0.0 { return bounds }
         layout: LayoutData = trees[slot].layouts[trees[slot].submitted[parent].layout_index]
         placement: TreePlacement = layout.placement

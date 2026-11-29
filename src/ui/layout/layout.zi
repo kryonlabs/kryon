@@ -57,11 +57,14 @@ using StyleField;
 using StyleFlexField;
 using StyleBoxField;
 
+// Cards retain their input identity while arranging children as columns.
+ColumnKind :: (kind: s32) -> bool { return kind == WidgetKindColumn || kind == WidgetKindCard }
+
 // The space a column child may fill, or -1 outside a column.
 #program_export
 ColumnWidth :: (session: Session) -> float32 {
     parent_index := TreeCurrentParent(session)
-    if TreeSubmittedNodeAt(session, parent_index).kind != WidgetKindColumn { return -1.0 }
+    if !ColumnKind(TreeSubmittedNodeAt(session, parent_index).kind) { return -1.0 }
     parent := TreeLayoutAt(session, parent_index)
     return LayoutMetricsFor(parent.bounds, parent.gap, parent.padding, parent.padding_y).content.width
 }
@@ -165,7 +168,7 @@ LayoutFace :: (props: PropsModule.Props, kind: s32, flex: *StyleFlexData,
     box: *StyleBoxData) -> StyleData {
     style_kind: s32 = 0
     if kind == WidgetKindRow { style_kind = StyleKindRow() }
-    if kind == WidgetKindColumn { style_kind = StyleKindColumn() }
+    if ColumnKind(kind) { style_kind = StyleKindColumn() }
     if kind == WidgetKindGrid { style_kind = StyleKindGrid() }
     defaults: StyleData
     if style_kind == 0 { return defaults }
@@ -319,7 +322,7 @@ LayoutContentHeight :: (session: Session, index: s32, kind: s32) -> float32 {
     info := TreeLayoutAt(session, index)
     progress := TreeLayoutProgressAt(session, index)
     used: float32 = progress.line + progress.cross
-    if kind == WidgetKindColumn {
+    if ColumnKind(kind) {
         used = progress.extent
         if progress.count > 1 { used += cast(float32)(info.gap * (progress.count - 1)) }
     } else if kind == WidgetKindGrid {
@@ -340,7 +343,7 @@ LayoutGrowParent :: (session: Session, parent_index: s32, bounds: Rectangle, siz
     parent := TreeSubmittedNodeAt(session, parent_index)
     if !parent.places_children { return }
     progress := TreeLayoutProgressAt(session, parent_index)
-    if parent.kind == WidgetKindColumn {
+    if ColumnKind(parent.kind) {
         progress.extent += bounds.height
     } else if parent.kind == WidgetKindGrid {
         info := TreeLayoutAt(session, parent_index)
@@ -421,7 +424,7 @@ LayoutParentBounds :: (session: Session, inset_sections: bool = false) -> Rectan
     parent_index := TreeCurrentParent(session)
     parent_kind := TreeSubmittedNodeAt(session, parent_index).kind
     parent := TreeCurrentParentBounds(session)
-    if parent_kind == WidgetKindRow || parent_kind == WidgetKindColumn || parent_kind == WidgetKindStack ||
+    if parent_kind == WidgetKindRow || ColumnKind(parent_kind) || parent_kind == WidgetKindStack ||
         (inset_sections && (parent_kind == WidgetKindPage || parent_kind == WidgetKindSection)) {
         outer := TreeLayoutAt(session, parent_index)
         parent = LayoutMetricsFor(outer.bounds, outer.gap, outer.padding, outer.padding_y).content
@@ -454,11 +457,11 @@ ContainerFor :: (session: Session, props: PropsModule.Props,
         result.bounds.width = ifx rest > 0.0 then rest else 0.0
     }
     auto_height := LayoutAutoHeight(props.bounds.height, face)
-    content_sized := (kind == WidgetKindRow || kind == WidgetKindColumn) && auto_height &&
+    content_sized := (kind == WidgetKindRow || ColumnKind(kind)) && auto_height &&
         !(in_row && parent.height > 0.0)
     result.bounds.height = LayoutExtentFor(props.bounds.height, parent.height,
         face.height, StyleHasField(face, cast(u32)StyleHeight))
-    if content_sized && placed && holder.kind == WidgetKindColumn && parent.height > 0.0 &&
+    if content_sized && placed && ColumnKind(holder.kind) && parent.height > 0.0 &&
         LayoutGrows(props, kind) {
         rest := LayoutRemaining(session, false)
         if rest > 0.0 {
@@ -475,7 +478,7 @@ ContainerFor :: (session: Session, props: PropsModule.Props,
     if kind == WidgetKindRow {
         gap = LayoutSpacingFor(props.column_gap, props.column_gap_override,
             props.gap, props.gap_override, face.column_gap)
-    } else if kind == WidgetKindColumn {
+    } else if ColumnKind(kind) {
         gap = LayoutSpacingFor(props.row_gap, props.row_gap_override,
             props.gap, props.gap_override, face.row_gap)
     }
@@ -670,7 +673,7 @@ MeasuredFlex :: (session: Session, props: PropsModule.Props, kind: s32,
     face := LayoutFace(props, kind, *style, *box)
     parent := LayoutParentBounds(session, true)
     if face.percent != 0 || box.percent != 0 { LayoutResolvePercent(*face, *box, LayoutPercentBasis(session, parent)) }
-    direction := ifx kind == WidgetKindColumn then 1 else 0
+    direction := ifx ColumnKind(kind) then 1 else 0
     if (style.fields & cast(u32)StyleFlexDirection) != 0 { direction = style.direction }
     horizontal := (direction & 1) == 0
     align: AlignItems = .AlignStretch

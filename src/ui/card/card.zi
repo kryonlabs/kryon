@@ -25,7 +25,7 @@ Draw :: (session: Session, props: PropsModule.Props, location := #caller_locatio
     result: CardResult
     previous: s32 = -1
     if props.clickable && TreeIsBuilding(session) {
-        previous = TreePrevious(session, TreeCurrentParent(session), props.key, WidgetKindColumn)
+        previous = TreePrevious(session, TreeCurrentParent(session), props.key, WidgetKindCard)
     }
     state := ResolveState(cast(s32)props.state, props.disabled, false,
         TreePressedAt(session, previous), TreeHoveredAt(session, previous), false, props.selected)
@@ -47,11 +47,11 @@ Draw :: (session: Session, props: PropsModule.Props, location := #caller_locatio
     face.background = Opacity(face.background, opacity)
     face.border = Opacity(face.border, opacity)
     face.opacity = 1.0
-    box := Layout.Box(session, Layout.Props.{.key = props.key, .bounds = props.bounds}, face)
+    box := Layout.Box(session, Layout.Props.{.key = props.key, .bounds = props.bounds}, face, WidgetKindCard)
     result.opened = box.opened
     result.content = box.content
     if props.clickable && box.node >= 0 {
-        TreeSetInteractive(session, box.node, props.disabled, false, props.id)
+        TreeSetInteractive(session, box.node, props.disabled, false, ifx props.id > 0 then props.id else 1)
         TreeSetLabel(session, box.node, props.label)
         result.activated = !props.disabled && TreeTakeActivationAt(session, previous)
     }
