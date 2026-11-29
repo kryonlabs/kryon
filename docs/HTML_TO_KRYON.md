@@ -55,7 +55,7 @@ checked IR; match the most specific HTML selector first.
 | Table, scrollable content | `Grid` from `kryon/tsx/grid`, inside `Scroll` from `kryon/tsx/scroll` | Shared tracks, horizontal scrolling and reading order |
 | Details, dialog | `Collapsible`, `Modal` from `kryon/tsx/collapsible`, `kryon/tsx/modal` | Typed reveal state or scoped modal children |
 | Image, SVG icon | `Image`, `SvgIcon` from `kryon/tsx/image`, `kryon/tsx/svg_icon` | Native resources and the same retained paint tree |
-| Line, bar, heatmap, waterfall, OHLC chart | `plot/tsx/dashboard`; line/candle/band views in `plot/tsx/charts` | Optional Plot dependency; native data and drawing |
+| Line, bar, heatmap, waterfall, OHLC chart | `plot/tsx/dashboard`; line/candle views in `plot/tsx/charts`; `BandChart` in `plot/tsx/band_chart` | Optional Plot dependency; native data and drawing |
 
 Import native prop, enum and model types directly from the checked Ziran
 modules. Do not duplicate them in TypeScript interfaces or export private
