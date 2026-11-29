@@ -1,7 +1,9 @@
 // Open a URI, such as a web page or a wallet's payment link, with the
 // platform's handler. The URI is passed unchanged as one argument, never
 // through a shell. Tests set KRYON_TEST_OPEN_URI_CAPTURE to a file path to
-// receive the URI there instead of opening anything.
+// receive the URI there instead of opening anything. A ZX bundle cannot
+// spawn processes itself, so a hosted bundle asks the player's host calls
+// and the player performs the same platform open.
 #import "c_string"
 
 URI_ANDROID :: #defined(ANDROID_BUILD) || #defined(PLATFORM_ANDROID) || #defined(__ANDROID__)
@@ -17,9 +19,20 @@ OPEN_URI_CAPACITY :: 4096
     #import "web"
 }
 
+// A standalone ZX bundle cannot spawn processes: the player performs the
+// platform open host-side, so both paths share one opener and one capture
+// hook, and the bundle never declares libc imports of its own.
+#if !URI_ANDROID && !URI_WEB {
+    #if #defined(KRYON_HOSTED_UI) || TARGET == .ZX {
+        host_api :: #system_library "host_api";
+        OpenUriHost :: (uri: string) -> bool #foreign host_api;
+        CanOpenUriHost :: (uri: string) -> bool #foreign host_api;
+    }
+}
+
 open_uri_c :: #system_library "c";
 
-#if !URI_ANDROID && !URI_WEB {
+#if !URI_ANDROID && !URI_WEB && !#defined(KRYON_HOSTED_UI) && TARGET != .ZX {
     UriGetEnv :: (name: *u8) -> *u8 #foreign open_uri_c "getenv";
     UriFileOpen :: (path: *u8, mode: *u8) -> *void #foreign open_uri_c "fopen";
     UriFileWrite :: (text: *u8, file: *void) -> s32 #foreign open_uri_c "fputs";
@@ -49,13 +62,13 @@ open_uri_c :: #system_library "c";
     }
 }
 
-#if URI_WINDOWS {
+#if URI_WINDOWS && !#defined(KRYON_HOSTED_UI) && TARGET != .ZX {
     shell32 :: #system_library "shell32";
     UriShellExecute :: (window: *void, operation: *u8, file: *u8,
         parameters: *u8, directory: *u8, show: s32) -> isize #foreign shell32 "ShellExecuteA";
 }
 
-#if !URI_ANDROID && !URI_WEB && !URI_WINDOWS {
+#if !URI_ANDROID && !URI_WEB && !URI_WINDOWS && !#defined(KRYON_HOSTED_UI) && TARGET != .ZX {
     #if TARGET == .GO {
         GoProcess :: #import "std/process_go";
         #import "std/byte_text_linux"
@@ -324,6 +337,11 @@ CanOpenUri :: (uri: string) -> bool {
     if !UriText(uri, bytes[:]) {
         return false
     }
+    #if !URI_ANDROID && !URI_WEB {
+        #if #defined(KRYON_HOSTED_UI) || TARGET == .ZX {
+            return CanOpenUriHost(uri)
+        }
+    }
     #if URI_ANDROID {
         return UriOpenAndroid(*bytes[0], false)
     }
@@ -338,13 +356,18 @@ OpenUri :: (uri: string) -> bool {
     if !UriText(uri, bytes[:]) {
         return false
     }
+    #if !URI_ANDROID && !URI_WEB {
+        #if #defined(KRYON_HOSTED_UI) || TARGET == .ZX {
+            return OpenUriHost(uri)
+        }
+    }
     #if URI_ANDROID {
         return UriOpenAndroid(*bytes[0], true)
     }
     #if URI_WEB {
         return UriIsWeb(uri) && UriBrowserOpen(uri)
     }
-    #if !URI_ANDROID && !URI_WEB {
+    #if !URI_ANDROID && !URI_WEB && !#defined(KRYON_HOSTED_UI) && TARGET != .ZX {
         captured := UriTestCapture(*bytes[0])
         if captured != 0 {
             return captured > 0

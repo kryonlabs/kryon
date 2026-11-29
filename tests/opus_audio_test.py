@@ -7,7 +7,7 @@ import shutil
 import shlex
 import sys
 import subprocess
-from toolchain import UI_MODULE_ARGS, ZIRAN, ZIRAN_ROOT, JS_RUNTIME, kryon_test_project
+from toolchain import ZIRAN, ZIRAN_ROOT, JS_RUNTIME, kryon_test_project
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'build/scratch/opus-audio'
 AUDIO = Path(os.environ['AUDIO_PACKAGE']) if 'AUDIO_PACKAGE' in os.environ else Path(subprocess.check_output([str(ZIRAN), 'pkg', 'path', 'audio'], cwd=ROOT, text=True).strip())
@@ -15,29 +15,41 @@ ENV = dict(os.environ)
 for key in ('DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','GDK_DISPLAY','DBUS_SESSION_BUS_ADDRESS','SESSION_MANAGER','DESKTOP_SESSION','XDG_SESSION_ID','XDG_SESSION_TYPE','PIPEWIRE_REMOTE','PIPEWIRE_RUNTIME_DIR','PULSE_SERVER','ALSA_CONFIG_PATH'):
     ENV.pop(key, None)
 ENV.update(YUE_DESKTOP_RECOVERY='0',SDL_AUDIODRIVER='dummy',PULSE_SERVER='unix:'+str(WORK/'no-pulse'),JACK_DEFAULT_SERVER='kryon-test-no-server',JACK_NO_START_SERVER='1',ALSA_CONFIG_PATH=str(WORK/'alsa.conf'))
-COMMON = ['--root',ROOT/'tests',*UI_MODULE_ARGS,'--module-path',ROOT/'src/backend','--module-path','audio='+str(AUDIO/'src')]
-FIXTURE = AUDIO/'build/tests/fixtures/encoded-1.opus'
+COMMON = ['--project','--module-path',ROOT/'tests','--root',ROOT/'tests']
+FIXTURES = WORK/'fixtures'
+FIXTURE = FIXTURES/'encoded-1.opus'
 
 def run(args, env=None, directory=ROOT):
     print(shlex.join(map(str,args[:8])),flush=True)
     subprocess.run(list(map(str,args)),cwd=directory,env=env or ENV,check=True)
 
+def fixtures():
+    # Generate small real streams locally; this check must not require another
+    # package's tests to have populated its build directory first.
+    FIXTURES.mkdir(parents=True,exist_ok=True)
+    for name, channels, frames in (('encoded-1.opus',1,48001),('encoded-2.opus',2,48001),('short.opus',1,1)):
+        run(['ffmpeg','-nostdin','-v','error','-y','-f','lavfi','-i',
+             'sine=frequency=440:sample_rate=48000','-af','atrim=end_sample='+str(frames),
+             '-ac',channels,'-c:a','libopus','-frame_duration','5','-threads','1',FIXTURES/name])
+
 def native():
-    run([ZIRAN,'ir',*COMMON,'-o',WORK/'ir',ROOT/'tests/opus_audio_test.zi'])
+    # Native fixture IR is serialized under its real C target so saved forms
+    # keep the same routing gates as their source builds.
+    run([ZIRAN,'ir',*COMMON,'--target=c','-o',WORK/'ir',ROOT/'tests/opus_audio_test.zi'])
     def compile_run(file, paths, module, output, arguments=()):
         gen=WORK/output
         run([ZIRAN,'build','--target=c',*paths,'--entry',module+':main','-o',gen,file])
         run(['cc','-O1','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-I'+str(ZIRAN_ROOT/'include'),'-I'+str(gen),*sorted(gen.glob('*.c')),*subprocess.check_output(['pkg-config','--libs','sdl2'],text=True).split(),ZIRAN_ROOT/'build/libziran.a','-lopus','-lm','-lpthread','-ldl','-o',gen/'test'])
         for args in arguments or [()]:
             run(['timeout','--kill-after=2s','20s',gen/'test',*args])
-    run([ZIRAN,'ir',*COMMON,'-o',WORK/'guard-ir',ROOT/'tests/opus_audio_guard_test.zi'])
+    run([ZIRAN,'ir',*COMMON,'--target=c','-o',WORK/'guard-ir',ROOT/'tests/opus_audio_guard_test.zi'])
     # An Ogg page whose first packet is a Vorbis identification header.
     page=b'OggS\0\2'+bytes(20)+bytes([1,30])+b'\x01vorbis'+bytes(23)
     (WORK/'other.ogg').write_bytes(page)
     for form in ('source','saved'):
         paths=COMMON if form=='source' else ['--root',WORK/'ir']
         file=ROOT/'tests/opus_audio_test.zi' if form=='source' else WORK/'ir/opus_audio_test.zir'
-        compile_run(file,paths,'opus_audio_test','native',[(FIXTURE,AUDIO/'build/tests/fixtures/short.opus'),(AUDIO/'build/tests/fixtures/encoded-2.opus',AUDIO/'build/tests/fixtures/short.opus')])
+        compile_run(file,paths,'opus_audio_test','native',[(FIXTURE,FIXTURES/'short.opus'),(FIXTURES/'encoded-2.opus',FIXTURES/'short.opus')])
         paths=COMMON if form=='source' else ['--root',WORK/'guard-ir']
         file=ROOT/'tests/opus_audio_guard_test.zi' if form=='source' else WORK/'guard-ir/opus_audio_guard_test.zir'
         compile_run(file,paths,'opus_audio_guard_test','guard',[(FIXTURE,WORK/'other.ogg')])
@@ -91,8 +103,8 @@ def windows():
         run([compiler,*libraries,'-O2','-std=c11','-ffunction-sections','-fdata-sections','-I'+str(ZIRAN_ROOT/'include'),'-I'+str(gen),*sorted(gen.glob('*.c')),
              '-L'+str(sdk/'lib'),'-lSDL2',libopus,'-lssp','-Wl,--gc-sections','-static','-static-libgcc','-lwinmm','-lole32','-lm','-o',out/(name+'.exe')])
         programs.append(out/(name+'.exe'))
-    fixtures=[FIXTURE,AUDIO/'build/tests/fixtures/encoded-2.opus',AUDIO/'build/tests/fixtures/short.opus',WORK/'other.ogg']
-    for path in fixtures:
+    files=[FIXTURE,FIXTURES/'encoded-2.opus',FIXTURES/'short.opus',WORK/'other.ogg']
+    for path in files:
         shutil.copyfile(path,out/path.name)
     wine=shutil.which('wine')
     server=shutil.which('wineserver') or next((str(path) for path in (Path(os.path.realpath(wine)).parent/'wineserver',
@@ -138,6 +150,7 @@ if __name__=='__main__':
     options=parser.parse_args()
     WORK.mkdir(parents=True,exist_ok=True)
     (WORK/'alsa.conf').write_text('pcm.!default { type null }\nctl.!default { type null }\n')
+    fixtures()
     if not options.browser_only:
         native()
     if options.android:

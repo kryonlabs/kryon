@@ -12,6 +12,8 @@ ProjectProfile :: struct {
     native_artifacts: string
     native_platform: string
     assets: string
+    // Optional space-separated paths relative to assets; otherwise copy all.
+    assets_include: string
     // "web" selects a browser page.
     platform: string
     // Space-separated DIR or DIR@MOUNT entries for the page's file system.
@@ -125,18 +127,30 @@ ProjectRelativeValid :: (value: string) -> bool {
     return true
 }
 
-// Space-separated DIR or DIR@MOUNT entries, each side a relative path.
-ProjectPreloadValid :: (value: string) -> bool {
+// Space-separated relative paths; browser preloads can also name a mount.
+ProjectAssetPathsValid :: (value: string, mounts: bool) -> bool {
     at: s32 = 0
     while at < cast(s32)value.count {
         start := at
         while at < cast(s32)value.count && value[at] != cast(u8)32 { at += 1 }
         entry: string = value[start:at]
+        if !mounts {
+            previous_at: s32 = 0
+            while previous_at < start {
+                previous_start := previous_at
+                while value[previous_at] != cast(u8)32 { previous_at += 1 }
+                previous := value[previous_start:previous_at]
+                if previous == entry ||
+                (ProjectStarts(entry, previous) && entry.count > previous.count && entry[previous.count] == cast(u8)47) ||
+                (ProjectStarts(previous, entry) && previous.count > entry.count && previous[entry.count] == cast(u8)47) { return false }
+                previous_at += 1
+            }
+        }
         split: s32 = 0
         while split < cast(s32)entry.count && entry[split] != cast(u8)64 { split += 1 }
         if !ProjectRelativeValid(entry[0:split]) { return false }
         if split < cast(s32)entry.count &&
-        !ProjectRelativeValid(entry[split + 1:cast(s32)entry.count]) { return false }
+        (!mounts || !ProjectRelativeValid(entry[split + 1:cast(s32)entry.count])) { return false }
         if at < cast(s32)value.count {
             at += 1
             if at == cast(s32)value.count { return false }
@@ -329,6 +343,8 @@ ParseProject :: (options: string, name: string, entry: string) -> ProjectConfig 
                 config.profiles[selected].native_platform = value
             } else if field == "assets" {
                 config.profiles[selected].assets = value
+            } else if field == "assets_include" {
+                config.profiles[selected].assets_include = value
             } else if field == "platform" {
                 config.profiles[selected].platform = value
             } else if field == "preload" {
@@ -419,6 +435,11 @@ ParseProject :: (options: string, name: string, entry: string) -> ProjectConfig 
             config.error = "invalid profile assets path"
             return config
         }
+        if profile.assets_include != "" &&
+        (profile.assets == "" || !ProjectAssetPathsValid(profile.assets_include, false)) {
+            config.error = "assets_include needs assets and nonoverlapping relative paths within that directory"
+            return config
+        }
         if (profile.platform != "" && (profile.platform != "web" || !browser ||
             (profile.codegen != "" && profile.codegen != "c99"))) ||
             (profile.platform == "web" &&
@@ -427,7 +448,7 @@ ParseProject :: (options: string, name: string, entry: string) -> ProjectConfig 
             return config
         }
         if profile.preload != "" &&
-        (!browser || !ProjectPreloadValid(profile.preload)) {
+        (!browser || !ProjectAssetPathsValid(profile.preload, true)) {
             config.error = "preload needs a browser profile and relative DIR or DIR@MOUNT entries"
             return config
         }

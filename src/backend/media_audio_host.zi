@@ -19,6 +19,10 @@ MediaAudioRead :: #type (context: *void, path: string) -> string;
 MediaAudioOwner :: struct {
     generation: u64
     in_flight: bool
+    // A guest bundle owns its own session registry: the host pins this
+    // owner to the exact session value its run reports instead of
+    // checking the host's own slots.
+    guest: bool
     voices: [MEDIA_AUDIO_VOICES]MediaAudioVoice
     provider: MediaAudioProvider
     session: Session
@@ -72,9 +76,41 @@ MediaAudioOwnerBind :: (owner: *MediaAudioOwner, session: Session,
     owner.context = context
     if owner.provider == null { owner.provider = media_audio_provider }
 }
+
+// A pinned guest session is live only while a call carries the exact
+// bound value: the bundle's registry is its own, so there is nothing
+// else to ask.
+MediaAudioGuestSessionLive :: (owner: *MediaAudioOwner, session: Session) -> bool {
+    return session.slot != 0 && session.slot == owner.session.slot &&
+        session.epoch == owner.session.epoch
+}
+
+// Pins a frame-loop bundle's guest session. A later call carrying
+// another session value is refused instead of stealing the voices; the
+// run's boundaries close the owner so the next run binds afresh.
+MediaAudioOwnerGuestBind :: (owner: *MediaAudioOwner, session: Session,
+    allowed: MediaAudioAllowed, read: MediaAudioRead, context: *void) -> bool {
+    // SessionOpen only yields positive slots with a nonzero epoch; refuse
+    // anything else instead of pinning a value no run could own. A bound
+    // owner refuses every other session value instead of being stolen.
+    if session.slot <= 0 || session.epoch == 0 { return false }
+    if owner.guest &&
+    (owner.session.slot != session.slot || owner.session.epoch != session.epoch ||
+    owner.context != context) {
+        return false
+    }
+    owner.guest = true
+    owner.session = session
+    owner.allowed = allowed
+    owner.read = read
+    owner.context = context
+    if owner.provider == null { owner.provider = media_audio_provider }
+    return true
+}
 MediaAudioOwnerCall :: (owner: *MediaAudioOwner, session: Session, command: MediaAudioCommand) -> MediaAudioResult {
     if owner.in_flight { return .{.code = .Unavailable, .message = "Audio operation in flight"} }
-    if !SessionValid(session) || owner.session.slot != session.slot || owner.session.epoch != session.epoch {
+    live := ifx owner.guest then MediaAudioGuestSessionLive(owner, session) else SessionValid(session)
+    if !live || owner.session.slot != session.slot || owner.session.epoch != session.epoch {
         return .{.code = .Denied, .message = "Audio owner is outside this session"}
     }
     if cast(s32)command.operation < 0 || cast(s32)command.operation > cast(s32)MediaAudioOperation.Resume {
@@ -122,12 +158,16 @@ MediaAudioOwnerCall :: (owner: *MediaAudioOwner, session: Session, command: Medi
         if !voice.pcm { return .{.code = .Invalid, .message = "Voice is not a PCM stream"} }
         if command.pcm.count != cast(s64)voice.block_bytes { return .{.code = .Limit, .message = "Submit exactly one configured PCM block"} }
     }
+    // The asset read may have yielded: revalidate the caller's exact
+    // session value against the owner before touching the provider.
+    live = ifx owner.guest then MediaAudioGuestSessionLive(owner, session) else SessionValid(session)
     // Decoding may yield in a browser. Close/rebind revokes the generation;
     // the completed resource is discarded instead of entering a later app.
-    if generation != owner.generation || !SessionValid(session) {
+    if generation != owner.generation || !live {
         return .{.code = .Denied, .message = "Audio ownership changed during the operation"}
     }
     answer := provider(*working, command, bytes)
+    live = ifx owner.guest then MediaAudioGuestSessionLive(owner, session) else SessionValid(session)
     if generation != owner.generation {
         if (command.operation == .Load || command.operation == .CreateStream) && working.resource != null {
             unused provider(*working, MediaAudioCommand.{.operation = .Unload}, "")
@@ -135,14 +175,14 @@ MediaAudioOwnerCall :: (owner: *MediaAudioOwner, session: Session, command: Medi
         return .{.code = .Denied, .message = "Audio ownership changed during the operation"}
     }
     voice.* = working
-    if !SessionValid(session) {
+    if !live {
         MediaAudioOwnerClose(owner)
         return .{.code = .Denied, .message = "Audio session closed during the operation"}
     }
     return answer
 }
 MediaAudioOwnerTick :: (owner: *MediaAudioOwner) {
-    if !SessionValid(owner.session) { MediaAudioOwnerClose(owner); return }
+    if !owner.guest && !SessionValid(owner.session) { MediaAudioOwnerClose(owner); return }
     if owner.provider == null { return }
     for index: 0..MEDIA_AUDIO_VOICES - 1 {
         if owner.voices[index].resource != null {
@@ -150,6 +190,7 @@ MediaAudioOwnerTick :: (owner: *MediaAudioOwner) {
         }
     }
 }
+#if !#defined(KRYON_HOSTED_UI) && TARGET != .ZX {
 MediaAudioNativeCall :: (context: *void, session: Session, command: MediaAudioCommand) -> MediaAudioResult {
     return MediaAudioOwnerCall(cast(*MediaAudioOwner)context, session, command)
 }
@@ -160,3 +201,4 @@ MediaAudioBegin :: (owner: *MediaAudioOwner, session: Session, allowed: MediaAud
     MediaAudioScopeBegin(MediaAudioNativeCall, cast(*void)owner)
 }
 MediaAudioEnd :: () { MediaAudioScopeEnd() }
+}

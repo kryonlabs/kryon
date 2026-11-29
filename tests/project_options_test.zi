@@ -144,5 +144,17 @@ ProjectOptionsTest :: () -> s32 {
         "profiles=tui\nprofiles.tui.backend=desktop\nprofiles.tui.codegen=zx\nprofiles.tui.native_artifacts=support:native\nprofiles.tui.native_platform=linux-x86_64-gnu\n",
         "demo", "src/app.tsx")
     if portable_artifacts.ok { return 29 }
+    public_assets := ParseProject(
+        "profiles=desktop\nprofiles.desktop.backend=desktop\nprofiles.desktop.assets=assets\nprofiles.desktop.assets_include=app art/icons.webp levels\n",
+        "demo", "src/app.tsx")
+    if !public_assets.ok || public_assets.profiles[0].assets_include != "app art/icons.webp levels" { return 66 }
+    invalid_assets := string.["../private", "/private", "art/../private", "art@private", "art  levels", "art art", "art art/icons", "art/icons art"]
+    for paths: invalid_assets {
+        if ProjectAssetPathsValid(paths, false) { return 67 }
+    }
+    missing_assets := ParseProject(
+        "profiles=desktop\nprofiles.desktop.backend=desktop\nprofiles.desktop.assets_include=art\n", "demo", "")
+    if missing_assets.ok { return 68 }
+    if !ProjectAssetPathsValid("art@images levels", true) { return 69 }
     return 42
 }

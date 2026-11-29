@@ -74,6 +74,9 @@ def main():
     (project / 'src').mkdir(parents=True, exist_ok=True)
     (project / 'assets/icons').mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'icons/ui.webp', project / 'assets/icons/ui.webp')
+    (project / 'assets/private').mkdir(exist_ok=True)
+    (project / 'assets/private/not-public.txt').write_text('Private application data')
+    (project / 'assets/readme.txt').write_text('Public asset file')
     (project / 'assets').chmod(0o700)
     (project / 'assets/icons').chmod(0o700)
     (project / 'assets/icons/ui.webp').chmod(0o600)
@@ -98,6 +101,7 @@ default_profile = "desktop"
 backend = "desktop"
 host = "src/host.zi"
 assets = "assets"
+assets_include = "icons readme.txt"
 [tool.kryon.install]
 profile = "desktop"
 icon_name = "system-file-manager"
@@ -129,6 +133,9 @@ icon_name = "system-file-manager"
     run(ZIRAN, 'lock')
     run(ZIRAN, 'tool', 'kryon', 'build', '--profile', 'desktop')
     program = project / 'build/asset_probe-desktop'
+    built_assets = Path(str(program) + '.assets')
+    assert not (built_assets / 'private').exists(), 'Unlisted data entered the build snapshot'
+    assert (built_assets / 'readme.txt').read_text() == 'Public asset file'
     run(program, cwd=neutral)
     stamp=project/'build/generated/desktop/ir/.complete'
     before=stamp.stat().st_mtime_ns
@@ -161,6 +168,9 @@ icon_name = "system-file-manager"
     run(ZIRAN, 'install', '--prefix', prefix)
     installed = prefix / 'bin/asset_probe'
     def check_modes(installation, prefix_mode):
+        assets = installation / 'share/kryon/asset_probe/assets'
+        assert not (assets / 'private').exists(), 'Unlisted data entered the installation'
+        assert (assets / 'readme.txt').read_text() == 'Public asset file'
         entry=(installation / 'share/applications/asset_probe.desktop').read_text()
         assert 'Icon=system-file-manager\n' in entry
         assert not (installation / 'share/pixmaps').exists(), 'Themed icons must remain theme names'
@@ -192,12 +202,12 @@ icon_name = "system-file-manager"
         shutil.move(project / 'assets-hidden', project / 'assets')
         shutil.move(Path(str(program) + '.assets-hidden'), Path(str(program) + '.assets'))
     # Removing the declaration and assets must retain assetsless build/install behavior.
-    (project / 'ziran.toml').write_text(pinned(manifest.replace('assets = "assets"\n', '')))
+    (project / 'ziran.toml').write_text(pinned(manifest.replace('assets = "assets"\nassets_include = "icons readme.txt"\n', '')))
     (project / 'src/host.zi').write_text('#program_export\nmain :: () -> s32 { return 0 }\n')
     run(ZIRAN, 'install', '--prefix', prefix)
     run(installed, cwd=neutral)
     assert not (prefix / 'share/kryon/asset_probe/assets').exists()
-    print('Native declared assets: neutral-cwd rendering, private-umask install modes, preserved prefix boundary and assetsless reinstall passed')
+    print('Native declared assets: public file/directory selection, neutral-cwd rendering, private-umask install modes, preserved prefix boundary and assetsless reinstall passed')
 
 
 if __name__ == '__main__':

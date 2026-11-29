@@ -30,6 +30,8 @@ PlatformClose :: (context: *void) -> s32 {
         unused SessionClose(player.input)
     }
     BundleMediaClose(*player.media)
+    MediaAudioOwnerClose(*player.audio)
+    VecFree(player.audio_bytes)
     VecFree(player.guest.answer)
     if player.local_open {
         AppFilesClose(*player.local.files)
@@ -76,6 +78,7 @@ PlatformOpen :: (bundle: *void, path: *u8, argc: s32, argv: **u8) -> *void {
         }
     }
     player.media.bundle = bundle
+    MediaAudioUseDesktop()
     player.guest.bundle = bundle
     player.guest.argc = argc
     player.guest.argv = argv

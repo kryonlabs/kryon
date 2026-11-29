@@ -26,7 +26,7 @@ done
 "$ziran_root/build/bin/zi2go" --exe --entry ziran_file_download_test:main --pkg main \
     --define PLATFORM_DESKTOP --root "$repo/tests" --module-path "$repo/src/backend" \
     --module-path "$ziran_root/std" -o "$work/go" "$repo/tests/ziran_file_download_test.zi"
-(cd "$work/go" && CGO_ENABLED=1 GOEXPERIMENT=cgocheck2 GO111MODULE=off go build -race -p 2 -o "$work/run-go" .)
+(cd "$work/go" && CC="${KRYON_GO_CC:-${CC:-cc}}" CGO_ENABLED=1 GOEXPERIMENT=cgocheck2 GO111MODULE=off go build -race -p 2 -o "$work/run-go" .)
 mkdir "$work/go-files"
 (cd "$work/go-files" && env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
     HTTP_TEST_PORT="$(cat "$work/port")" "$work/run-go")

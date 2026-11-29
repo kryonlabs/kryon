@@ -25,7 +25,7 @@ chmod +x "$work/bin/zenity"
 "$ziran_root/build/bin/zi2go" --exe --entry ziran_file_picker_test:main --pkg main \
     --define PLATFORM_DESKTOP --root "$repo/tests" --module-path "$repo/src/backend" \
     --module-path "$ziran_root/std" -o "$work/go" "$repo/tests/ziran_file_picker_test.zi"
-(cd "$work/go" && CGO_ENABLED=1 GOEXPERIMENT=cgocheck2 GO111MODULE=off go build -race -p 2 -o "$work/run-go" .)
+(cd "$work/go" && CC="${KRYON_GO_CC:-${CC:-cc}}" CGO_ENABLED=1 GOEXPERIMENT=cgocheck2 GO111MODULE=off go build -race -p 2 -o "$work/run-go" .)
 for executable in run run-go; do
 rm -f "$work/log"
 status=0

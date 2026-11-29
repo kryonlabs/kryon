@@ -89,7 +89,10 @@ def main():
          '--import', '"std/byte_text_linux"', '--import', '"hosted_values"',
          '--import', '"media_audio"', '--output', ROOT / 'src/backend/media_audio_codec.zi', '--check'])
     source = ROOT / 'tests/media_audio_test.zi'
-    run([ZIRAN, 'ir', *common, '-o', ir, source])
+    # The native fixture's saved form is rebuilt with target C: serialize it
+    # under the same target instead of the IR default, so host-routing gates
+    # match the source form exactly.
+    run([ZIRAN, 'ir', *common, '--target=c', '-o', ir, source])
     for form in ('source', 'saved'):
         print('native ' + form, flush=True)
         paths = common if form == 'source' else ['--root', ir]

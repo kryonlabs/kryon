@@ -171,7 +171,7 @@ export function main(): s32 {
                 '    unused argc; unused argv\n'
                 + ('    EnableAndroidGlesComposition()\n' if enable_gles else '')
                 + '    while PollAndroidHost(16) {\n'
-                '        unused AndroidHostViewport(); BeginAndroidFrame()\n'
+                '        unused AndroidHostViewport(); if !BeginAndroidFrame() { continue }\n'
                 '        if !EndAndroidFrame() { return 1 }\n'
                 '    }\n    return 0\n}\n')
             custom = ["--host", ROOT / "src/backend/android_runtime.zi"]

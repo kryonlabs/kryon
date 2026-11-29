@@ -182,6 +182,10 @@ Run :: (window: App.Window, draw: App.Draw) -> s32 {
             return 1
         }
         App.CallDraw(active_draw, bundle_session.slot, bundle_session.epoch, viewport)
+        // The draw may have closed the bundle's own session: end the run
+        // here, before any bookkeeping touches the closed session, so the
+        // defer frees this loop's host resources while the window is live.
+        if !SessionValid(bundle_session) { break }
         background := FrameTheme.FrameThemeBackground()
         changed := !background_ready || background != last_background
         last_background = background; background_ready = true

@@ -49,13 +49,13 @@ links = ["X11"] # the native private-display test uses Xlib
 tool = "kryon"
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "1c0c6c3c2679806adf7ac9d57e7e6f8bbb897aec"
+ref = "f065682d0dd8def8cb411d1362694d7378f7c172"
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "f2156efb5b62e55e8514e235d60841088c7049b1"
+ref = "55a24a22b03aec8afd4ab6d47d4114e2bc7b8a57"
 [dependencies.css]
 git = "https://git.waozi.xyz/kryonlabs/css.git"
-ref = "c65010b8342555912c82c06f01ff18bca62def89"
+ref = "6f9aec1facf29b4411f9f7344b9d7c3d76768fc2"
 [tool.kryon]
 default_profile = "desktop"
 [tool.kryon.profiles.desktop]

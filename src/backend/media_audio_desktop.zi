@@ -18,8 +18,19 @@ Free :: (value: *void) #foreign libc "free";
 Resource :: struct { voice: Mixer.AudioVoice; channels: s32; frames: s32; samples: [16384]s16; }
 
 Reply :: (voice: *MediaAudioVoice, code: MediaAudioCode = .Ok) -> MediaAudioResult {
-    return .{.code = code, .state = voice.state, .capabilities = cast(u32)127,
+    reply := MediaAudioResult.{.code = code, .state = voice.state, .capabilities = cast(u32)127,
         .message = ifx code == .Unavailable then "Audio device unavailable" else ""}
+    resource := cast(*Resource)voice.resource
+    if resource != null {
+        if voice.pcm { reply.writable = voice.state == .Playing && Mixer.AudioStreamWritable(resource.voice) }
+        if voice.music {
+            reply.has_position = true
+            reply.position_seconds = Mixer.AudioPosition(resource.voice)
+            length := Mixer.AudioLength(resource.voice)
+            if voice.state == .Finished && length >= 0.0 { reply.position_seconds = length }
+        }
+    }
+    return reply
 }
 
 Device :: () -> MediaAudioCode {
@@ -112,15 +123,7 @@ Provider :: (voice: *MediaAudioVoice, command: MediaAudioCommand, bytes: string)
         return Reply(voice, .Invalid)
     }
     Refresh(voice, resource)
-    reply := Reply(voice, ifx command.operation == .Status then device else MediaAudioCode.Ok)
-    if voice.pcm { reply.writable = voice.state == .Playing && Mixer.AudioStreamWritable(resource.voice) }
-    if voice.music {
-        reply.has_position = true
-        reply.position_seconds = Mixer.AudioPosition(resource.voice)
-        length := Mixer.AudioLength(resource.voice)
-        if voice.state == .Finished && length >= 0.0 { reply.position_seconds = length }
-    }
-    return reply
+    return Reply(voice, ifx command.operation == .Status then device else MediaAudioCode.Ok)
 }
 
 #scope_export

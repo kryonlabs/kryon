@@ -129,14 +129,13 @@ main :: (argc: s32, argv: **u8) -> s32 {
     Native.AndroidNativeStart(*app)
     if !Runtime.PollAndroidHost(7) || Runtime.AndroidHostPaused() ||
         !Runtime.AndroidHostFocused() || polls != 2 || last_timeout != 0 { return 1 }
-    Runtime.BeginAndroidFrame()
+    if Runtime.BeginAndroidFrame() { return 53 }
     if !Runtime.EndAndroidFrame() || locks != 0 || posts != 0 { return 2 }
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandInitWindow)
     bounds := Runtime.AndroidHostViewport()
     if bounds.width != 3.0 || bounds.height != 2.0 { return 3 }
     for i: 0..1599 { buffer[i] = cast(u32)0xdeadbeef }
-    Runtime.BeginAndroidFrame()
-    Runtime.BeginAndroidFrame()
+    if !Runtime.BeginAndroidFrame() || !Runtime.BeginAndroidFrame() { return 54 }
     if Runtime.AndroidFrameReusable() { return 4 }
     Raster.RasterRoundedRectangle(.{0.0, 0.0, 3.0, 2.0}, 0.0, 0, .{11, 22, 33, 255})
     if !Runtime.EndAndroidFrame() || !Runtime.AndroidFrameReusable() || locks != 1 || posts != 1 { return 5 }
@@ -175,10 +174,10 @@ main :: (argc: s32, argv: **u8) -> s32 {
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandLostFocus)
     if Runtime.AndroidHostFocused() { return 13 }
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandPause)
-    Runtime.BeginAndroidFrame()
+    if Runtime.BeginAndroidFrame() { return 55 }
     if !Runtime.AndroidHostPaused() || !Runtime.PollAndroidHost(0) || !Runtime.EndAndroidFrame() || posts != 3 { return 14 }
     Runtime.SetAndroidPausedSurfaceVisible(true)
-    Runtime.BeginAndroidFrame()
+    if !Runtime.BeginAndroidFrame() { return 56 }
     Raster.RasterRoundedRectangle(.{0.0, 0.0, 6.0, 5.0}, 0.0, 0, .{10, 20, 30, 255})
     if !Runtime.EndAndroidFrame() || posts != 4 || !Runtime.AndroidHostPaused() ||
         Runtime.AndroidHostFocused() || buffer[2 * 40 + 2] != cast(u32)0xff1e140a ||
@@ -192,11 +191,11 @@ main :: (argc: s32, argv: **u8) -> s32 {
     if Runtime.AndroidFrameReusable() || !Runtime.EndAndroidFrame() || posts != 4 { return 21 }
     Runtime.SetAndroidPausedSurfaceVisible(true)
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandTermWindow)
-    Runtime.BeginAndroidFrame()
+    if Runtime.BeginAndroidFrame() { return 57 }
     if !Runtime.EndAndroidFrame() || posts != 4 || Runtime.AndroidFrameReusable() { return 22 }
     Runtime.SetAndroidPausedSurfaceVisible(false)
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandResume)
-    Runtime.BeginAndroidFrame()
+    if Runtime.BeginAndroidFrame() { return 58 }
     if !Runtime.PollAndroidHost(0) || !Runtime.EndAndroidFrame() || posts != 4 { return 15 }
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandInitWindow)
     Native.AndroidNativeOnCommand(*app, Native.AndroidNativeCommandGainedFocus)

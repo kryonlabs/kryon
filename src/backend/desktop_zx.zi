@@ -18,6 +18,12 @@
 #import "app_files"
 #import "app_local"
 #import "bundle_app"
+#import "file"
+#import "media_audio"
+#import "media_audio_host"
+#import "media_audio_desktop"
+#import "open_uri"
+#import "widget_host"
 Video :: #import "video_linux";
 Bitmaps :: #import "bitmap_image";
 #if OS == .LINUX {
@@ -64,6 +70,10 @@ Player :: struct {
     key: s32
     modifiers: s32
     media: BundleMedia
+    // The bundle's typed asset audio: the 16-voice owner the desktop
+    // provider fills, plus the scratch bytes one asset read borrows.
+    audio: MediaAudioOwner
+    audio_bytes: Vec(u8)
     closed: bool
     // The bundle owns its event loop. Between its frames the player finishes
     // the previous one, paces, and takes the window's next events; the input
@@ -179,6 +189,27 @@ PlayerPrepareLocal :: (player: *Player, bundle: *void, bundle_path: string) -> b
     return true
 }
 
+// The bundle's audio asset reads stay inside its own extracted
+// resources: the owner's checked path rules gate the name, and the read
+// answers only files this bundle brought, capped like the owner's own
+// asset limit.
+PlayerAudioRead :: (context: *void, path: string) -> string {
+    player := cast(*Player)context
+    VecClear(player.audio_bytes)
+    read := ReadFileIntoCapped(path, MEDIA_AUDIO_ASSET_LIMIT + 1, *player.audio_bytes)
+    if !read.is_ok {
+        VecClear(player.audio_bytes)
+        return ""
+    }
+    // Borrowed view of the owner's retained scratch: the provider copies
+    // what it keeps, so the buffer stays owned and is freed at run
+    // boundaries instead of detaching into an unowned string.
+    return TextFromBytes(player.audio_bytes[:])
+}
+PlayerAudioAllowed :: (path: string) -> bool {
+    return MediaAudioAssetValid(path)
+}
+
 #load "bundle_player_shared.zi";
 #load "desktop_zx_platform.zi";
 #scope_module
@@ -244,6 +275,13 @@ Supported :: (module: string, function: string) -> bool {
         function == "MediaMessageHost" || function == "FetchTextHost" ||
         function == "FetchTextStateHost" || function == "FetchTextResultHost"
     }
+    if ModuleName(module, "media_audio") {
+        return function == "MediaAudioHost"
+    }
+    // The bundle cannot spawn processes: the player owns the platform open.
+    if ModuleName(module, "open_uri") {
+        return function == "OpenUriHost" || function == "CanOpenUriHost"
+    }
     #if OS == .LINUX {
         if ModuleName(module, "webview") {
             return function == "WebViewOpenHost" || function == "WebViewBoundsHost" ||
@@ -276,6 +314,23 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
         if !player.local_open { return 0 }
         return AppLocalCall(cast(*void)(*player.local), module_name, function_name,
             args, count, result)
+    }
+    // The frame bundle's typed asset audio, on the desktop provider's
+    // checked decoders and PCM streams. Voices stay owned by one pinned
+    // guest session; the run's boundaries close them.
+    if ModuleName(module, "media_audio") {
+        return WidgetHostAudioGuestCall(*player.audio, PlayerAudioAllowed,
+            PlayerAudioRead, cast(*void)player, args, count, result)
+    }
+    if ModuleName(module, "open_uri") {
+        if count == 1 && args[0].kind == HostString &&
+        (function == "OpenUriHost" || function == "CanOpenUriHost") {
+            opened := ifx function == "OpenUriHost" then OpenUri(TextValue(args[0])) else CanOpenUri(TextValue(args[0]))
+            result.kind = HostInteger
+            result.integer = ifx opened then 1 else 0
+            return 1
+        }
+        return 0
     }
     if ModuleName(module, "media") {
         #if OS == .LINUX {
@@ -382,6 +437,9 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
         player.frames = 0
         player.key = 0
         player.modifiers = 0
+        // The frame loop ended: its session's voices never outlive it.
+        MediaAudioOwnerClose(*player.audio)
+        VecFree(player.audio_bytes)
         return 1
     }
     // The bundle resolved its tree's cursor; apply it on the player's window.
@@ -452,6 +510,9 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
     }
     if function == "BundleWindowHost" {
         if !WindowRequestValid(args, count) { return 0 }
+        // A run boundary: the previous loop's voices never leak into it.
+        MediaAudioOwnerClose(*player.audio)
+        VecFree(player.audio_bytes)
         player.closed = false
         result.kind = HostInteger
         result.integer = cast(s64)(DesktopSetTitle(TextValue(args[0])) &&
@@ -489,6 +550,9 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
         player.key = key
         player.modifiers = modifiers
         BundleMediaTick(*player.media)
+        MediaAudioOwnerTick(*player.audio)
+        // No borrowed asset bytes survive past the frame they served.
+        VecClear(player.audio_bytes)
         #if OS == .LINUX {
             WebView.WebViewTickHost()
         }
@@ -834,6 +898,8 @@ Reload :: (pointer: string, current: *Watch.Release, bundle: **void,
     candidate_guest = player.guest
     player.guest = previous_guest
     CloseBundleInstance(instance.*)
+    MediaAudioOwnerClose(*player.audio)
+    VecFree(player.audio_bytes)
     BundleMediaClose(*player.media)
     CloseBundle(bundle.*)
     if assets_active.* { unused RemoveAssetDirectory(TextFromCString(*asset_storage[0])) }
@@ -999,7 +1065,10 @@ RunFrameBundle :: (bundle_path: string, opened_bundle: *void, check: bool,
     player: Player
     player.media.bundle = bundle
     player.watch_path = pointer_path
+    MediaAudioUseDesktop()
     defer {
+        MediaAudioOwnerClose(*player.audio)
+        VecFree(player.audio_bytes)
         if player.local_open {
             AppFilesClose(*player.local.files)
             AppFileFree(player.local.read_value)

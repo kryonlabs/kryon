@@ -172,8 +172,12 @@ ASSET_PATH := $(realpath $(PROJECT_ASSETS))
 ifeq ($(filter $(CURDIR)/%,$(ASSET_PATH)),)
 $(error assets must stay inside the project directory)
 endif
+PROJECT_ASSET_ENTRIES := $(if $(strip $(PROJECT_ASSETS_INCLUDE)),$(addprefix $(PROJECT_ASSETS)/,$(PROJECT_ASSETS_INCLUDE)),$(PROJECT_ASSETS))
+$(foreach entry,$(PROJECT_ASSET_ENTRIES),$(if $(filter $(ASSET_PATH) $(ASSET_PATH)/%,$(realpath $(entry))),,$(error asset $(entry) must exist inside the assets directory)))
 .PHONY: asset-content
 ASSET_DEPENDENCY := asset-content
+else ifneq ($(strip $(PROJECT_ASSETS_INCLUDE)),)
+$(error assets_include requires an assets directory)
 endif
 HOST_DEPS :=
 ifeq ($(PROJECT_BACKEND),desktop)
@@ -186,7 +190,7 @@ RUN_ENV := KRYON_FONT_PATH=$(KRYON_DIR)/assets/fonts/LiberationSans-Regular.ttf
 endif
 ifneq ($(BROWSER_BACKEND),)
 EM_CACHE ?= $(KRYON_DIR)/build/emscripten-cache
-WEB_PAGE_ASSET_ENTRIES := $(strip $(PROJECT_ASSETS) $(PROJECT_PRELOAD))
+WEB_PAGE_ASSET_ENTRIES := $(strip $(PROJECT_ASSET_ENTRIES) $(PROJECT_PRELOAD))
 WEB_PAGE_ASSET_SOURCES := $(foreach entry,$(WEB_PAGE_ASSET_ENTRIES),$(firstword $(subst @, ,$(entry))))
 $(foreach source,$(WEB_PAGE_ASSET_SOURCES),$(if $(filter $(CURDIR)/%,$(realpath $(source))),,$(error preload $(source) must exist inside the project directory)))
 WEB_PAGE_ASSET_FILES := $(sort $(if $(WEB_PAGE_ASSET_SOURCES),$(shell find $(WEB_PAGE_ASSET_SOURCES) -type f 2>/dev/null)))
@@ -283,7 +287,7 @@ $(ZIRAN_BUILD_DIR)/bin/ziran $(ZIRAN_BUILD_DIR)/bin/zi2zir $(ZIRAN_BUILD_DIR)/bi
 native-assets:
 ifeq ($(PROJECT_CODEGEN),c99)
 ifeq ($(BROWSER_BACKEND),)
-	sh $(KRYON_DIR)/scripts/copy-native-assets.sh "$(ASSET_PATH)" "$(PROGRAM).assets" "$(PROJECT_ASSETS)"
+	sh $(KRYON_DIR)/scripts/copy-native-assets.sh "$(ASSET_PATH)" "$(PROGRAM).assets" "$(PROJECT_ASSETS)" "$(PROJECT_ASSETS_INCLUDE)"
 endif
 endif
 
@@ -302,7 +306,7 @@ $(ZIRAN_BUILD_DIR)/bin/zi2zx $(ZIRAN_BUILD_DIR)/libziran.a:
 
 $(PROGRAM): $(IR_STAMP) $(ASSET_DEPENDENCY) $(ZIRAN_BUILD_DIR)/bin/zi2zx
 	$(ZIRAN) bundle --root $(IR_DIR) --entry $(HOST_ID):main \
-		$(if $(PROJECT_ASSETS),--asset-dir $(PROJECT_ASSETS)=$(PROJECT_ASSETS)) \
+		$(foreach entry,$(PROJECT_ASSET_ENTRIES),--asset-dir $(entry)=$(entry)) \
 		-o $@ $(IR_DIR)/*.zir
 endif
 
@@ -448,7 +452,7 @@ else
 	mv -f "$$program.new" "$$program"; echo "$$program"; \
 	share="$$prefix/share/kryon/$$bin"; sh $(KRYON_DIR)/scripts/make-install-dirs.sh "$$share"; \
 	if [ "$(PROJECT_CODEGEN)" = c99 ]; then \
-		sh $(KRYON_DIR)/scripts/copy-native-assets.sh "$(ASSET_PATH)" "$$share/assets" "$(PROJECT_ASSETS)"; \
+		sh $(KRYON_DIR)/scripts/copy-native-assets.sh "$(ASSET_PATH)" "$$share/assets" "$(PROJECT_ASSETS)" "$(PROJECT_ASSETS_INCLUDE)"; \
 	fi; \
 	cp $(PROGRAM_TITLE_FILE) "$$share/app.title.new"; \
 	chmod 644 "$$share/app.title.new"; \

@@ -108,13 +108,15 @@ AndroidHostViewport :: () -> Rectangle {
         cast(float32)viewport.width / zoom, cast(float32)viewport.height / zoom}
 }
 
+// Drawing is valid only when this returns true. Lifecycle polling can leave
+// an activity alive without a drawable surface or an allocated frame target.
 #program_export
-BeginAndroidFrame :: () {
-    if android_host_frame_open { return }
+BeginAndroidFrame :: () -> bool {
+    if android_host_frame_open { return true }
     android_host_unchanged = false
-    if !AndroidHostCanDraw() { return }
+    if !AndroidHostCanDraw() { return false }
     width: s32; height: s32
-    if !AndroidNativeSurfaceSize(*width, *height) { return }
+    if !AndroidNativeSurfaceSize(*width, *height) { return false }
     zoom := AndroidLayoutZoom()
     viewport := AndroidHostViewport()
     if width != android_host_width || height != android_host_height || zoom != android_host_zoom ||
@@ -132,18 +134,19 @@ BeginAndroidFrame :: () {
     }
     pixels: []u32
     if !android_host_gles {
-        if !AndroidNativeEnsurePixels(width, height) { return }
+        if !AndroidNativeEnsurePixels(width, height) { return false }
         pixels = AndroidNativePixels()
     }
     if !PixmapScale(zoom, zoom) || !PixmapResumeInto(width, height, pixels, true) {
         CancelAndroidComposition()
-        return
+        return false
     }
     // Direct drawing changes the whole frame. EndPixmapFrame narrows this to
     // retained paint damage when the application uses the widget paint queue.
     PixmapDamageBegin(PixmapLogicalBounds(), 0, false)
     PixmapDamageEnd()
     android_host_frame_open = true
+    return true
 }
 
 #program_export

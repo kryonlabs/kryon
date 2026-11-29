@@ -52,7 +52,8 @@ stock_upgrades = {
     "droid/app/build.gradle": (
         ("17dd534c81ba962446610198ce872cf3e62cdfb9b5b1715a1773536bd792a49e",
          "0f59566c9ed530ec6ebf84a6bef521651744426d49296eaa4c16c46023feb6c7",
-         "89adcf27f25f9579889e32cf53b7f468430da858ad61ae337bb1be6b5e7996c5"),
+         "89adcf27f25f9579889e32cf53b7f468430da858ad61ae337bb1be6b5e7996c5",
+         "4b0293a2980c02b62282dfc3d198705573f3639594ed94754b3e6dda5b8e7d32"),
         ["    namespace '__PACKAGE__'", "        applicationId '__PACKAGE__'"]),
     "droid/app/src/main/cpp/CMakeLists.txt": (
         ("ae3d4b1624cb05f4143dfb9add7ce3a8a68d5e55136ae83de7b6056468824222",

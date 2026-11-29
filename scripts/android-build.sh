@@ -38,6 +38,7 @@ if [ "$codegen" = "zx" ]; then
         PROJECT_BACKEND=desktop PROJECT_CODEGEN=zx \
         "PROJECT_PROFILE=$KRYON_PROJECT_PROFILE" \
         "PROJECT_ASSETS=${KRYON_PROJECT_ASSETS:-}" \
+        "PROJECT_ASSETS_INCLUDE=${KRYON_PROJECT_ASSETS_INCLUDE:-}" \
         "KRYON_DIR=$kryon_dir" "ZIRAN_DIR=$ziran_dir"
     mkdir -p "$root/build/android/zx-assets"
     rm -f "$root/build/android/zx-assets/kryon-font.ttf"

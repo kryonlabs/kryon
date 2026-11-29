@@ -94,8 +94,11 @@ as the Android host when generating native sources. `PollAndroidHost(timeout_ms)
 drains lifecycle and input events and returns false only on destruction;
 a missing window, pause or lost focus does not end the loop. Query
 `AndroidHostPaused()`, `AndroidHostFocused()` and `AndroidHostViewport()` before
-composing. `BeginAndroidFrame()` borrows the NativeActivity surface for Pixmap;
-`EndAndroidFrame()` presents its device-pixel damage. The app owns its widgets,
+composing. `BeginAndroidFrame()` returns true when a drawable frame target is
+open; draw only after it succeeds. A false result during pause or surface
+replacement leaves the application alive for further lifecycle polling.
+`EndAndroidFrame()` presents device-pixel damage and consumes the frame's input,
+including when no target opened. The app owns its widgets,
 state and pacing. Resizing, density, insets, redraw and surface replacement
 invalidate retained pixels; an unchanged frame skips presentation.
 After polling, call `SetAndroidPausedSurfaceVisible(visible)` if the operating

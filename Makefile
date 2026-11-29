@@ -924,7 +924,8 @@ $(ZIRAN_DIR)/build/bin/ziran:
 	$(MAKE) --no-print-directory -C $(ZIRAN_DIR) all
 
 # Repeat C behavior tests with AddressSanitizer and UndefinedBehaviorSanitizer.
-# The CC wrapper preserves the instrumentation for every compile and link.
+# The CC wrapper instruments C behavior checks. Go's race runtime uses the
+# original compiler: its shadow memory cannot share an ASan-instrumented binary.
 SANITIZE_FLAGS := -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 .PHONY: sanitize-test
 sanitize-test: project-toolchain
@@ -932,7 +933,7 @@ sanitize-test: project-toolchain
 	mkdir -p build/sanitize
 	printf '#!/bin/sh\nexec %s %s "$$@"\n' '$(CC)' '$(SANITIZE_FLAGS)' > build/sanitize/cc
 	chmod 755 build/sanitize/cc
-	@CC="$(abspath build/sanitize/cc)" \
+	@KRYON_GO_CC="$(CC)" CC="$(abspath build/sanitize/cc)" \
 		ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 \
 		$(MAKE) --no-print-directory behavior-tests
 
@@ -1112,7 +1113,12 @@ asset-audio-test: project-toolchain
 	@ZIRAN_ROOT="$(ZIRAN_DIR)" ZIRAN_BIN="$(ZIRAN_BIN)" \
 		ZIRAN_BUILD_DIR="$(ZIRAN_BUILD_DIR)" python3 tests/media_audio_test.py --browser
 
-test: asset-audio-test
+.PHONY: opus-audio-test
+opus-audio-test: project-toolchain
+	@ZIRAN_ROOT="$(ZIRAN_DIR)" ZIRAN_BIN="$(ZIRAN_BIN)" \
+		ZIRAN_BUILD_DIR="$(ZIRAN_BUILD_DIR)" python3 tests/opus_audio_test.py --browser
+
+test: asset-audio-test opus-audio-test
 
 .PHONY: document-storage-test
 document-storage-test:

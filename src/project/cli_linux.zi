@@ -343,6 +343,7 @@ AndroidCommand :: (config: ProjectConfig, profile: ProjectProfile, kryon_root: s
     !SetEnvironment("KRYON_PROJECT_PROFILE", profile.name) ||
     !SetEnvironment("KRYON_PROJECT_CODEGEN", profile.codegen) ||
     !SetEnvironment("KRYON_PROJECT_ASSETS", profile.assets) ||
+    !SetEnvironment("KRYON_PROJECT_ASSETS_INCLUDE", profile.assets_include) ||
     !SetEnvironment("KRYON_ANDROID_PACKAGE", config.android.package) ||
     !SetEnvironment("KRYON_ANDROID_MIN_SDK", config.android.min_sdk) ||
     !SetEnvironment("KRYON_ANDROID_ABIS", config.android.abis) ||
@@ -590,10 +591,10 @@ PreviewCapture :: (prefix: string, width: string, height: string, args: []string
     }
     // Build under the preview lock on the first capture only.
     if args[5] == "build" {
-        if RunChild(args[0:23]) != 0 { return Error(failure) }
+        if RunChild(args[0:24]) != 0 { return Error(failure) }
         args[5] = "run-built"
     }
-    if RunChild(args[0:23]) != 0 { return Error(failure) }
+    if RunChild(args[0:24]) != 0 { return Error(failure) }
     if !Exists(staged_tree) || !PreviewPngSizeMatches(*staged_png_bytes[0],
         PreviewDimension(width), PreviewDimension(height)) {
         return Error("no widget tree and PNG of the requested size were drawn; the entry's main must run App.Run from kryon/app")
@@ -641,9 +642,8 @@ PreviewRun :: (options: PreviewOptions, profile: ProjectProfile, args: []string)
         if build_root == "" { return Error("capture build directory is too long") }
     }
     args[5] = "build"
-    args[22] = Join("PROJECT_BUILD_DIR=", build_root, build_option_bytes[:])
-    // Slot 23 stays reserved for the watch command; captures run slots 0..22.
-    if args[22] == "" { return Error("capture build directory is too long") }
+    args[23] = Join("PROJECT_BUILD_DIR=", build_root, build_option_bytes[:])
+    if args[23] == "" { return Error("capture build directory is too long") }
     mkdir: [4]string = .["mkdir", "-p", "--", build_root]
     if RunChild(mkdir[:]) != 0 { return Error("cannot create the capture build directory") }
     unused CString(area, build_path_bytes[:])
@@ -1007,6 +1007,7 @@ main :: (argc: s32, argv: **u8) -> s32 {
     native_platform_bytes: [4096]u8
     host_bytes: [4096]u8
     assets_bytes: [4096]u8
+    assets_include_bytes: [4096]u8
     platform_bytes: [4096]u8
     preload_bytes: [4096]u8
     args: [24]string
@@ -1034,15 +1035,16 @@ main :: (argc: s32, argv: **u8) -> s32 {
     args[20] = Join("PROJECT_PRELOAD=", profile.preload, preload_bytes[:])
     args[21] = Join("PROJECT_LINKS=",
         Environment("ZIRAN_PROJECT_LINKS", links_env_bytes[:]), links_bytes[:])
+    args[22] = Join("PROJECT_ASSETS_INCLUDE=", profile.assets_include, assets_include_bytes[:])
     at: s32 = 6
-    while at < 22 {
+    while at < 23 {
         if args[at] == "" { return Error("project path or value is too long") }
         at += 1
     }
     if verb == "preview" { return PreviewRun(preview, profile, args[:]) }
     if shot.output != "" { return PreviewRun(shot, profile, args[:]) }
     if watch { return RunWatch(config.name, profile, installed_kryon, args[:]) }
-    return Execute(args[0:22])
+    return Execute(args[0:23])
 }
 
 // kryon run --watch: the profile's program, built into build/watch/PROFILE
@@ -1060,14 +1062,14 @@ RunWatch :: (name: string, profile: ProjectProfile, kryon_root: string, args: []
     font_bytes: [4096]u8
     directory := Join("build/watch/", profile.name, directory_bytes[:])
     args[5] = "build"
-    args[22] = Join("PROJECT_BUILD_DIR=", directory, option_bytes[:])
+    args[23] = Join("PROJECT_BUILD_DIR=", directory, option_bytes[:])
     program := Join(Join(Join(directory, "/", stem_bytes[:]), name, named_bytes[:]), "-", program_bytes[:])
     program = Join(program, profile.name, stem_bytes[:])
     font := Join("KRYON_FONT_PATH=", Join(kryon_root, "/assets/fonts/LiberationSans-Regular.ttf", font_root_bytes[:]), font_bytes[:])
-    if directory == "" || args[22] == "" || program == "" || font == "" { return Error("project path is too long") }
+    if directory == "" || args[23] == "" || program == "" || font == "" { return Error("project path is too long") }
     programs: [1]string = .[program]
     environment: [1]string = .[font]
-    return WatchRun(args[0:23], programs[:], environment[:])
+    return WatchRun(args[0:24], programs[:], environment[:])
 }
 
 // The package driver owns staging, hashing and publication. This command only

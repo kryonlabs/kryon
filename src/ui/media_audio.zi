@@ -28,7 +28,7 @@ MediaAudioResult :: struct {
     has_position: bool
     position_seconds: float64
 }
-#if #defined(KRYON_HOSTED_UI) {
+#if #defined(KRYON_HOSTED_UI) || TARGET == .ZX {
     host_api :: #system_library "host_api";
     MediaAudioHost :: (session: Session, command: MediaAudioCommand) -> MediaAudioResult #foreign host_api;
 } else {
@@ -46,7 +46,7 @@ MediaAudioResult :: struct {
 }
 #program_export
 MediaAudio :: (session: Session, command: MediaAudioCommand) -> MediaAudioResult {
-    #if #defined(KRYON_HOSTED_UI) {
+    #if #defined(KRYON_HOSTED_UI) || TARGET == .ZX {
         return MediaAudioHost(session, command)
     } else {
         if media_audio_scope.handler == null { return MediaAudioResult.{.code = .Unsupported, .message = "No asset audio provider in this scope"} }

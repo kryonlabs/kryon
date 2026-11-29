@@ -50,11 +50,11 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "1c0c6c3c2679806adf7ac9d57e7e6f8bbb897aec"
+ref = "f065682d0dd8def8cb411d1362694d7378f7c172"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "f2156efb5b62e55e8514e235d60841088c7049b1"
+ref = "d30caef5a67001cb19bfbe0c0c1b88a93b47c4a5"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -396,6 +396,14 @@ same path. Images retain their ordinary `Image.Props.asset_path` values. The
 player extracts validated resources into a private temporary directory and
 removes it when the app exits. Exports rebuild resource content on every build,
 including file removals.
+
+Set `assets_include = "app art authored-levels levels sounds"` in a profile
+to package only those files or directories relative to `assets`. Paths keep
+their original prefix: with `assets = "assets"`, `art/icon.png` remains
+`assets/art/icon.png`. The same selection applies to native build/install,
+ZX bundles, browser preloads and Android assets; unlisted directories are
+excluded. Entries must be existing, nonoverlapping relative paths inside the asset directory.
+Omit `assets_include` to package the entire declared directory.
 
 The desktop player supplies shapes, text, path-backed PNG images, window
 visibility/close handling, clipboard, pointer buttons, wheel, modifiers,

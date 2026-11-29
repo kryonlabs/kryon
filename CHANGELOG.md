@@ -39,8 +39,29 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Preserve music position and stream readiness in every desktop audio reply,
+  including pause, so controls observe the same state as subsequent status reads.
+  Run the existing native, saved IR, hosted ZX and browser Opus transport check
+  in the full suite with freshly generated fixtures.
+
+- Route standalone ZX URI and asset/PCM audio requests through the desktop
+  host, retaining per-run voice ownership and cleanup on close and reload.
+
+- Report whether `BeginAndroidFrame()` opened a drawable target, so custom
+  hosts skip drawing while Android pauses or replaces their surface.
+
+- Select public asset files and directories with a profile's `assets_include`
+  setting across native build/install, ZX, browser and Android packaging,
+  preserving their paths and excluding unlisted application data.
+
+- Keep C address sanitization separate from Go's race compiler so both
+  existing download and file-picker checks run with their required instrumentation.
+
 - Copy and compare GPU geometry snapshots within native Go, including mesh
   records with borrowed shader bindings, without crossing cgo with Go pointers.
+
+- Pin new-project defaults and the documented package graphs to the published
+  native TSX ownership fixes, in-process ZX platform and matching CSS package.
 
 - Install a desktop platform callback library for ZX Runner, so local app
   bundles execute inside Runner with native windows, input and media. Locate
