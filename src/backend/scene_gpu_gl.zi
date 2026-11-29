@@ -1,5 +1,12 @@
 // System EGL/GLES bindings. No window creation or host renderer state.
 #import "std/vec"
+#if TARGET == .GO {
+    #import "std/go_types"
+    go_runtime :: #system_library "go:runtime";
+    ShaderSourcePins :: #type #foreign go_runtime "Pinner";
+    PinShaderSource :: (pins: *ShaderSourcePins, value: Any) #foreign go_runtime "(*Pinner).Pin";
+    UnpinShaderSource :: (pins: *ShaderSourcePins) #foreign go_runtime "(*Pinner).Unpin";
+}
 #if OS == .ANDROID {
     #import "std/byte_text_linux"
     #import "std/file_linux"
@@ -203,7 +210,20 @@ EnableAttribute :: (index: u32)  {RawEnableAttribute(index)}
 DisableAttribute :: (index: u32)  {RawDisableAttribute(index)}
 AttributePointer :: (index: u32, count: s32, kind: u32, normalized: u8, stride: s32, offset: *void)  {RawAttributePointer(index,count,kind,normalized,stride,offset)}
 CreateShader :: (kind: u32) ->u32 {return RawCreateShader(kind)}
-ShaderSource :: (id: u32, count: s32, texts: **u8, lengths: *s32)  {RawShaderSource(id,count,texts,lengths)}
+ShaderSource :: (id: u32, count: s32, texts: **u8, lengths: *s32) {
+ #if TARGET == .GO {
+  // glShaderSource copies every string during this call. Pin each backing
+  // allocation as well as the pointer array borrowed by the foreign binding.
+  pins: ShaderSourcePins
+  if texts!=null {
+   for at: 0..cast(s64)count-1 {
+    if texts[at]!=null { PinShaderSource(*pins,cast(Any)texts[at]) }
+   }
+  }
+  defer UnpinShaderSource(*pins)
+ }
+ RawShaderSource(id,count,texts,lengths)
+}
 CompileShader :: (id: u32)  {RawCompileShader(id)}
 GetShader :: (id: u32, name: u32, value: *s32)  {RawGetShader(id,name,value)}
 ShaderLog :: (id: u32, size: s32, length: *s32, data: *u8)  {RawShaderLog(id,size,length,data)}
