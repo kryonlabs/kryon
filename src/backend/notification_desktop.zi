@@ -11,6 +11,10 @@
 DESKTOP_NOTIFICATIONS :: #defined(PLATFORM_DESKTOP) && !#defined(_WIN32)
 
 #if DESKTOP_NOTIFICATIONS {
+    #if TARGET == .GO {
+        GoProcess :: #import "std/process_go";
+        #import "std/byte_text_linux"
+    }
     notification_c :: #system_library "c";
     notification_sdl :: #system_library "SDL2";
     NotificationAccess :: (path: *u8, mode: s32) -> s32 #foreign notification_c "access";
@@ -88,32 +92,39 @@ NotificationSendHost :: (props: NotificationProps) -> bool {
         title: [256]u8
         body: [2048]u8
         if !CopyCString("/usr/bin/notify-send", executable[:]) ||
-            !CopyCString("-a", app_flag[:]) ||
-            !CopyCString(props.title, title[:]) ||
-            !CopyCString(props.body, body[:]) {
+        !CopyCString("-a", app_flag[:]) ||
+        !CopyCString(props.title, title[:]) ||
+        !CopyCString(props.body, body[:]) {
             return false
         }
-        parent_pid: s32 = NotificationFork()
-        if parent_pid < 0 {
-            return false
+        #if TARGET == .GO {
+            arguments: [4]string = .["-a", TextFromCString(*notification_app_name[0]),
+            props.title, props.body]
+            return GoProcess.Start("/usr/bin/notify-send", arguments[:]) != null
         }
-        if parent_pid == 0 {
-            child_pid: s32 = NotificationFork()
-            if child_pid == 0 {
-                terminator: *u8 = null
-                NotificationExec(*executable[0], *executable[0],
-                    *app_flag[0], *notification_app_name[0],
-                    *title[0], *body[0], terminator)
-                NotificationExit(127)
+        #if TARGET != .GO {
+            parent_pid: s32 = NotificationFork()
+            if parent_pid < 0 {
+                return false
             }
-            if child_pid < 0 {
-                NotificationExit(1)
+            if parent_pid == 0 {
+                child_pid: s32 = NotificationFork()
+                if child_pid == 0 {
+                    terminator: *u8 = null
+                    NotificationExec(*executable[0], *executable[0],
+                        *app_flag[0], *notification_app_name[0],
+                        *title[0], *body[0], terminator)
+                    NotificationExit(127)
+                }
+                if child_pid < 0 {
+                    NotificationExit(1)
+                }
+                NotificationExit(0)
             }
-            NotificationExit(0)
-        }
-        status: s32 = 0
-        return NotificationWait(parent_pid, *status, 0) == parent_pid &&
+            status: s32 = 0
+            return NotificationWait(parent_pid, *status, 0) == parent_pid &&
             status == 0
+        }
     }
     return false
 }

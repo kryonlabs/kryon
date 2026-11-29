@@ -4,14 +4,24 @@
 
 c :: #system_library "c";
 SetEnv :: (name: *u8, value: *u8, overwrite: s32) -> s32 #foreign c "setenv";
+#if TARGET == .GO {
+    #import "std/go_types"
+    os :: #system_library "go:os";
+    SetGoEnv :: (name: string, value: string) -> Error #foreign os "Setenv";
+}
 
 // The fake zenity on PATH answers with FAKE_ZENITY: a path, cancel, or fail
 // as a missing program would.
 Answer :: (mode: string) -> bool {
-    name: [16]u8
-    value: [16]u8
-    return CopyCString("FAKE_ZENITY", name[:]) && CopyCString(mode, value[:]) &&
-    SetEnv(*name[0], *value[0], 1) == 0
+    #if TARGET == .GO {
+        return SetGoEnv("FAKE_ZENITY", mode) == null
+    }
+    #if TARGET != .GO {
+        name: [16]u8
+        value: [16]u8
+        return CopyCString("FAKE_ZENITY", name[:]) && CopyCString(mode, value[:]) &&
+        SetEnv(*name[0], *value[0], 1) == 0
+    }
 }
 
 #program_export

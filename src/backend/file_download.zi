@@ -36,6 +36,8 @@ FileDownload :: struct {
     total_bytes: u64
     // Zero allows 512 MiB.
     maximum_bytes: u64
+    // A traced native Go process reference; unused on other targets.
+    process: *void
     temporary: [4096]u8
     destination: [4096]u8
     error: [256]u8
@@ -148,6 +150,9 @@ FileDownloadRelease :: (download: *FileDownload) {
 }
 
 #if DOWNLOAD_CURL {
+    #if TARGET == .GO {
+        GoProcess :: #import "std/process_go";
+    }
     DownloadFork :: () -> s32 #foreign download_c "fork";
     DownloadExec :: (path: *u8, first: *u8, args: ..any) -> s32 #foreign download_c "execl";
     DownloadExit :: (status: s32) #foreign download_c "_exit";
@@ -318,22 +323,55 @@ FileDownloadRelease :: (download: *FileDownload) {
         }
         DownloadDigits(download.maximum_bytes, maximum[:])
         CurlRemoveHeaders(download)
-        pid := DownloadFork()
-        if pid < 0 {
-            FileDownloadError(download, "failed to start download")
-            return false
+        #if TARGET == .GO {
+            arguments: [13]string = .[
+            "--fail", "--location", "--silent", "--show-error",
+            "--max-filesize", TextFromCString(*maximum[0]), "--max-time", "900",
+            "--output", TextFromCString(*download.temporary[0]), "--dump-header",
+            TextFromCString(*headers[0]), url]
+            process := GoProcess.Start("/usr/bin/curl", arguments[:])
+            if process == null {
+                FileDownloadError(download, "failed to start download")
+                return false
+            }
+            download.process = cast(*void)process
+            download.handle = 1
+            download.status = .Downloading
+            return true
         }
-        if pid == 0 {
-            terminator: *u8 = null
-            DownloadExec(*executable[0], *executable[0], *fail_flag[0], *location_flag[0],
-                *silent_flag[0], *show_error_flag[0], *maximum_flag[0], *maximum[0],
-                *timeout_flag[0], *timeout_value[0], *output_flag[0],
-                *download.temporary[0], *header_flag[0], *headers[0], *url_bytes[0], terminator)
-            DownloadExit(127)
+        #if TARGET != .GO {
+            pid := DownloadFork()
+            if pid < 0 {
+                FileDownloadError(download, "failed to start download")
+                return false
+            }
+            if pid == 0 {
+                terminator: *u8 = null
+                DownloadExec(*executable[0], *executable[0], *fail_flag[0], *location_flag[0],
+                    *silent_flag[0], *show_error_flag[0], *maximum_flag[0], *maximum[0],
+                    *timeout_flag[0], *timeout_value[0], *output_flag[0],
+                    *download.temporary[0], *header_flag[0], *headers[0], *url_bytes[0], terminator)
+                DownloadExit(127)
+            }
+            download.handle = cast(u64)pid
+            download.status = .Downloading
+            return true
         }
-        download.handle = cast(u64)pid
-        download.status = .Downloading
-        return true
+    }
+
+    CurlProcessPoll :: (download: *FileDownload, status: *s32) -> s32 {
+        #if TARGET == .GO {
+            process := cast(*GoProcess.Process)download.process
+            if !GoProcess.Poll(process) {
+                return 0
+            }
+            status.* = (GoProcess.ExitCode(process) & 255) << 8
+            download.process = null
+            return cast(s32)download.handle
+        }
+        #if TARGET != .GO {
+            return DownloadWait(cast(s32)download.handle, status, 1)
+        }
     }
 
     CurlPoll :: (download: *FileDownload) {
@@ -365,7 +403,7 @@ FileDownloadRelease :: (download: *FileDownload) {
         status: s32 = 0
         pid := cast(s32)download.handle
         // WNOHANG
-        result := DownloadWait(pid, *status, 1)
+        result := CurlProcessPoll(download, *status)
         if result == 0 {
             return
         }
@@ -397,10 +435,16 @@ FileDownloadRelease :: (download: *FileDownload) {
 
     CurlRelease :: (download: *FileDownload) {
         if download.status == .Downloading && download.handle != 0 {
-            pid := cast(s32)download.handle
-            DownloadKill(pid, 9)
-            status: s32 = 0
-            DownloadWait(pid, *status, 0)
+            #if TARGET == .GO {
+                GoProcess.Cancel(cast(*GoProcess.Process)download.process)
+                download.process = null
+            }
+            #if TARGET != .GO {
+                pid := cast(s32)download.handle
+                DownloadKill(pid, 9)
+                status: s32 = 0
+                DownloadWait(pid, *status, 0)
+            }
             DownloadRemove(*download.temporary[0])
         }
         CurlRemoveHeaders(download)

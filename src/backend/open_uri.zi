@@ -56,6 +56,10 @@ open_uri_c :: #system_library "c";
 }
 
 #if !URI_ANDROID && !URI_WEB && !URI_WINDOWS {
+    #if TARGET == .GO {
+        GoProcess :: #import "std/process_go";
+        #import "std/byte_text_linux"
+    }
     UriArguments :: struct {
         command: *u8
         uri: *u8
@@ -73,18 +77,24 @@ open_uri_c :: #system_library "c";
         } else {
             CopyCString("xdg-open", command[:])
         }
-        process := UriFork()
-        if process < 0 {
-            return false
+        #if TARGET == .GO {
+            arguments: [1]string = .[TextFromCString(uri)]
+            return GoProcess.Start(TextFromCString(*command[0]), arguments[:]) != null
         }
-        if process == 0 {
-            arguments: UriArguments
-            arguments.command = *command[0]
-            arguments.uri = uri
-            UriExec(*command[0], cast(**u8)*arguments)
-            UriExit(127)
+        #if TARGET != .GO {
+            process := UriFork()
+            if process < 0 {
+                return false
+            }
+            if process == 0 {
+                arguments: UriArguments
+                arguments.command = *command[0]
+                arguments.uri = uri
+                UriExec(*command[0], cast(**u8)*arguments)
+                UriExit(127)
+            }
+            return true
         }
-        return true
     }
 }
 

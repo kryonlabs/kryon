@@ -22,8 +22,14 @@ chmod +x "$work/bin/zenity"
     "$repo/tests/ziran_file_picker_test.zi"
 "${CC:-cc}" -std=c11 -D_DEFAULT_SOURCE -O2 -I"$ziran_root/include" -iquote "$work/c" \
     "$work"/c/*.c -o "$work/run"
+"$ziran_root/build/bin/zi2go" --exe --entry ziran_file_picker_test:main --pkg main \
+    --define PLATFORM_DESKTOP --root "$repo/tests" --module-path "$repo/src/backend" \
+    --module-path "$ziran_root/std" -o "$work/go" "$repo/tests/ziran_file_picker_test.zi"
+(cd "$work/go" && CGO_ENABLED=1 GOEXPERIMENT=cgocheck2 GO111MODULE=off go build -race -p 2 -o "$work/run-go" .)
+for executable in run run-go; do
+rm -f "$work/log"
 status=0
-PATH="$work/bin:$PATH" FAKE_ZENITY_LOG="$work/log" "$work/run" || status=$?
+PATH="$work/bin:$PATH" FAKE_ZENITY_LOG="$work/log" "$work/$executable" || status=$?
 if [ "$status" -ne 0 ]; then
     echo "file picker check $status failed" >&2
     cat "$work/log" >&2 || true
@@ -38,6 +44,7 @@ if [ "$actual" != "$expected" ]; then
     printf "%s\n" "zenity arguments differ:" "$actual" >&2
     exit 1
 fi
+done
 for define in _WIN32 PLATFORM_WEB ANDROID_BUILD; do
     "$ziran_root/build/bin/zi2c" --no-main --define "$define" --root "$repo/src/backend" \
         --module-path "$ziran_root/std" -o "$work/$define" "$repo/src/backend/file_picker.zi"
