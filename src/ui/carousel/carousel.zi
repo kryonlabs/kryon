@@ -5,6 +5,9 @@ Box :: #import "box";
 Button :: #import "button";
 Image :: #import "image";
 Text :: #import "text";
+Press :: #import "press";
+ImageMetrics :: #import "image_raster";
+ImageGeometry :: #import "image_behavior";
 // A cover browser shared by game launchers and title screens. The caller
 // owns the selected page; assets and actions remain application data.
 #import "session"
@@ -40,6 +43,8 @@ CarouselState :: struct {
     position: float32
     time: float64
     wheel_time: float64
+    dragging: bool
+    drag_position: float32
 }
 
 Props :: struct {
@@ -57,6 +62,11 @@ Props :: struct {
     // Zero preserves the standard cover branding size and top position.
     logo_max_width: float32
     logo_top: float32
+    // Screenshot gallery: contained slides, direct dragging and page dots.
+    gallery: bool
+    // Slide width in logical pixels; zero fills the viewport.
+    item_width: float32
+    radius: float32
 }
 
 CarouselLogoBounds :: (bounds: Rectangle, max_width: float32 = 0.0, top: float32 = 0.0) -> Rectangle {
@@ -156,6 +166,96 @@ CarouselActionRibbon :: (session: Session, key: u64, button: Rectangle, label: s
         .align = TextAlign.TextAlignCenter, .vertical_align = TextAlign.TextAlignCenter})
 }
 
+// Gallery motion follows the pointer while held, then snaps to a page.
+// A short decisive swipe advances once even before crossing half a page.
+CarouselGalleryMove :: (state: *CarouselState, count: s32, stride: float32,
+    gesture: Joystick.SwipeAreaResult, delta: s32, now: float64) {
+    if gesture.down {
+        if !state.dragging { state.drag_position = state.position }
+        state.dragging = true
+        state.position = state.drag_position + (gesture.start_x - gesture.at_x) / stride
+        if state.position < 0.0 { state.position = 0.0 }
+        if state.position > cast(float32)(count - 1) { state.position = cast(float32)(count - 1) }
+        state.time = now
+        return
+    }
+    if state.dragging {
+        nearest := cast(s32)(state.position + 0.5)
+        origin := cast(s32)(state.drag_position + 0.5)
+        if nearest == origin {
+            if gesture.swiped == 0 { nearest += 1 }
+            if gesture.swiped == 2 { nearest -= 1 }
+        }
+        state.selected = nearest
+        state.dragging = false
+    }
+    CarouselSelect(state, count, delta, now)
+}
+
+CarouselGallery :: (session: Session, props: Props, items: []CarouselItem,
+    state: *CarouselState, scale: float32) -> s32 {
+    bounds := props.bounds
+    count := cast(s32)items.count
+    width := ifx props.item_width > 0.0 then props.item_width else bounds.width
+    if width > bounds.width { width = bounds.width }
+    height := bounds.height - ifx count > 1 then 32.0 * scale else 0.0
+    if height <= 0.0 { return -1 }
+    area := Rectangle.{bounds.x, bounds.y, bounds.width, height}
+    stride := width + 16.0 * scale
+    gesture := Joystick.SwipeArea(session, Joystick.SwipeAreaProps.{.key = props.key,
+        .bounds = area, .label = props.label, .now = props.now,
+        .min_distance = 32.0 * scale, .disabled = props.disabled})
+    delta: s32
+    if !props.disabled {
+        if props.key_pressed == 262 { delta = 1 }
+        if props.key_pressed == 263 { delta = -1 }
+        if props.key_pressed == 268 { state.selected = 0 }
+        if props.key_pressed == 269 { state.selected = count - 1 }
+        wheel := CarouselWheel(session, area)
+        if wheel != 0.0 && props.now - state.wheel_time > 0.18 {
+            delta = ifx wheel < 0.0 then 1 else -1
+            state.wheel_time = props.now
+        }
+    }
+    CarouselGalleryMove(state, count, stride, gesture, delta, props.now)
+    for page: cast(s32)0..count - 1 {
+        x := bounds.x + (bounds.width - width) * 0.5 + (cast(float32)page - state.position) * stride
+        if x + width <= area.x || x >= area.x + area.width { continue }
+        item := items[page]
+        picture := ImageGeometry.ImageFitBounds(Rectangle.{x, area.y, width, height}, item.source,
+            ImageMetrics.AssetWidth(item.portrait), ImageMetrics.AssetHeight(item.portrait), 1)
+        if picture.width <= 0.0 || picture.x + picture.width <= area.x || picture.x >= area.x + area.width { continue }
+        // Fit first: polygon coordinates are local to the contained picture,
+        // including a landscape picture in a portrait slide or vice versa.
+        left := ifx picture.x < area.x then (area.x - picture.x) / picture.width else 0.0
+        right := ifx picture.x + picture.width > area.x + area.width then (area.x + area.width - picture.x) / picture.width else 1.0
+        clip: [4]Vector2 = .[.{left, 0.0}, .{right, 0.0}, .{right, 1.0}, .{left, 1.0}]
+        Image.Draw(session, Image.Props.{.key = WidgetPartKey(WidgetPartKey(props.key, 5), page),
+            .asset_path = item.portrait, .alt_text = item.label,
+            .bounds = picture, .source = item.source,
+            .fit = Image.ImageFit.ImageFitStretch, .radius = props.radius,
+            .smooth = true, .clip_polygon = clip[:]})
+    }
+    if count > 1 {
+        // Each indicator is a keyboard-accessible page target with a 28px hit area.
+        step := 28.0 * scale
+        if step * cast(float32)count > bounds.width { step = bounds.width / cast(float32)count }
+        start := bounds.x + (bounds.width - step * cast(float32)count) * 0.5
+        for page: cast(s32)0..count - 1 {
+            hit := Rectangle.{start + cast(float32)page * step, area.y + area.height, step, 32.0 * scale}
+            press := Press.Draw(session, Press.Props.{.key = WidgetPartKey(WidgetPartKey(props.key, 4), page),
+                .bounds = hit, .label = items[page].label, .now = props.now, .disabled = props.disabled})
+            if press.clicked { state.selected = page }
+            dot_width := ifx page == state.selected then 18.0 * scale else 6.0 * scale
+            unused Box.Draw(session, Box.Props.{.key = WidgetPartKey(WidgetPartKey(props.key, 7), page),
+                .bounds = Rectangle.{hit.x + (hit.width - dot_width) * 0.5, hit.y + 13.0 * scale, dot_width, 6.0 * scale},
+                .fill = ifx page == state.selected then ColorFromPacked(CurrentAccent()) else ColorFromPacked(CurrentBorder()),
+                .radius = 3.0 * scale})
+        }
+    }
+    return -1
+}
+
 // Returns the activated item, or -1. Pointer, swipe, wheel and keyboard
 // select the same page; only the selected page exposes an action.
 #scope_package
@@ -169,6 +269,7 @@ Draw :: (session: Session, props: Props, items: []CarouselItem,
     bounds := props.bounds
     scale := ifx props.scale > 0.0 then props.scale else 1.0
     count := cast(s32)items.count
+    if props.gallery { return CarouselGallery(session, props, items, state, scale) }
     delta: s32
     gesture := Joystick.SwipeArea(session, Joystick.SwipeAreaProps.{.key = props.key, .bounds = bounds,
             .label = props.label, .now = props.now, .min_distance = 48.0 * scale, .disabled = props.disabled})

@@ -202,6 +202,16 @@ The caller keeps game launching and any footer controls. `CarouselArtwork`
 paints the same cover composition for a native loading screen and accepts the
 same optional source crop, defaulting to the whole image.
 
+For screenshots, set `props.gallery = true`, give each item its image in
+`portrait` and a descriptive page label, and set `item_width` to the slide
+width. `bounds.height` includes a 32px indicator row when there is more than
+one item. Images keep their aspect ratio and clip to the gallery viewport.
+Dragging follows the pointer and snaps on release; wheel, Left/Right,
+Home/End and focusable page indicators select the same page. Gallery mode
+has no launch action or previous/next buttons. Only visible slides load.
+`radius` rounds the screenshots. Keep one `CarouselState` for the gallery
+and reset it when switching to another app.
+
 ## Loading surfaces
 
 `LoadingScreen({session, props})` from `kryon/tsx/loading_screen` covers app
