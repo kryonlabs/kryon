@@ -22,6 +22,12 @@ Frame :: struct {
 // Builds one frame's widgets.
 Draw :: #type (frame: Frame) -> void;
 
+// The session this frame composes. Screens pass it to every component they
+// draw; building it by hand copies these two fields.
+FrameSession :: (frame: Frame) -> Sessions.Session {
+    return .{.slot = frame.slot, .epoch = frame.epoch}
+}
+
 // The epoch each slot last drew: a new or reopened session draws first.
 frame_epochs: [Sessions.SessionSlotCount]u64;
 

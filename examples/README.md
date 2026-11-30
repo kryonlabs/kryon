@@ -74,7 +74,7 @@ import { Session } from "kryon/session";
 import { Text } from "kryon/tsx/text";
 
 function Draw(frame: App.Frame): void {
-    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    const session: Session = App.FrameSession(frame);
     <Text session={session} props={{text: "Hello, world!", size: s32(32)}}/>;
 }
 

@@ -9,33 +9,18 @@
 import * as App from "kryon/app";
 import { ButtonEmphasis, ButtonTone, ControlSize } from "kryon/control_props";
 import { Props as ButtonProps, ButtonMeasure } from "kryon/button";
-import { CardVariant } from "kryon/card";
 import { Gap, ColumnWidth } from "kryon/layout";
 import { Session } from "kryon/session";
 import * as Theme from "kryon/theme";
 import { ThemeMetricRole } from "kryon/theme";
 import { Button } from "kryon/tsx/button";
-import { Card } from "kryon/tsx/card";
-import { Checkbox } from "kryon/tsx/checkbox";
 import { Column } from "kryon/tsx/layout";
 import { TextField } from "kryon/tsx/text_field";
-import { Text } from "kryon/tsx/text";
 import { Toggle } from "kryon/tsx/toggle";
 import { TitleBar } from "kryon/tsx/title_bar";
+import { Line, TaskList } from "tasks_screen";
 import * as Look from "look";
 import * as Model from "tasks";
-
-// One line of text in the open column, sized by a type-scale token.
-interface LineProps { session: Session; text: string; role: ThemeMetricRole; }
-
-function Line(line: LineProps): void {
-    <Text session={line.session} props={{bounds: {height: LineHeight(line.role)},
-        text: line.text, size: s32(Theme.CurrentThemeMetric(line.role))}}/>;
-}
-
-function LineHeight(role: ThemeMetricRole): float32 {
-    return float32(Theme.CurrentThemeMetric(role) * 1.4);
-}
 
 // The app bar: the title, and a dark mode switch at its right.
 interface AppBarProps { session: Session; }
@@ -48,37 +33,6 @@ function AppBar(bar: AppBarProps): void {
             trailing_width: s32(120)}});
     const toggle = Toggle({session: bar.session, props: {bounds: title.trailing_bounds, label: "Dark", value: Look.Dark()}});
     if (toggle.changed) { Look.SetDark(toggle.value); }
-}
-
-// One task's checkbox and the model update its change reports.
-interface TaskBoxProps { session: Session; index: s32; }
-
-function TaskBox(task: TaskBoxProps): void {
-    const box = Checkbox({session: task.session, props: {label: Model.TaskTitle(task.index), checked: Model.TaskDone(task.index),
-            bounds: {height: Theme.CurrentThemeMetric(
-                ThemeMetricRole.ThemeMetricControlHeightMedium)}}});
-    if (box.changed) { Model.SetTaskDone(task.index, box.checked); }
-}
-
-// One task as a card: the checkbox row and a detail line. The card grows
-// to its content.
-interface TaskCardProps { session: Session; index: s32; }
-
-function TaskCard(task: TaskCardProps): void {
-    <Card session={task.session} props={{variant: CardVariant.CardOutlined}}>
-        <TaskBox session={task.session} index={task.index}/>
-        <Line session={task.session} text={Model.TaskDetail(task.index)}
-            role={ThemeMetricRole.ThemeMetricTextSM}/>
-    </Card>;
-}
-
-// Every task, drawn one after another so the cards keep their order.
-interface TaskListProps { session: Session; }
-
-function TaskList(list: TaskListProps): void {
-    for (let index = s32(0); index < Model.TaskCount(); index = index + s32(1)) {
-        <TaskCard session={list.session} index={index}/>;
-    }
 }
 
 // The new-task row: the draft field, and the button that adds it. The
@@ -101,7 +55,7 @@ function AddTask(row: AddTaskProps): void {
 }
 
 export function Frame(frame: App.Frame): void {
-    const session: Session = {slot: frame.slot, epoch: frame.epoch};
+    const session: Session = App.FrameSession(frame);
     // First frame: start in the host's theme with the seed tasks.
     if (frame.first) {
         Look.SetDark(Theme.CurrentTheme().dark);

@@ -43,6 +43,7 @@ and gallery into `docs/site/`.
 | Question | File |
 | --- | --- |
 | First app: shell, widgets, layout, tokens, screenshot, driver test | docs/CHEATSHEET.md |
+| Coming from React Native or the web | docs/RN_TO_KRYON.md, docs/HTML_TO_KRYON.md |
 | Widget APIs and drawing | docs/API.md |
 | Architecture and boundaries | docs/ARCHITECTURE.md, docs/BOUNDARIES.md |
 | Projects, hosts, web canvas | docs/PROJECTS.md, docs/BACKENDS.md, docs/canvas.md |
