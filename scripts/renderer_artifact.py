@@ -10,9 +10,14 @@ import sys
 import tempfile
 
 
+LINUX_RENDERER_ARCHITECTURES = {
+    'linux-x86_64-gnu': 'x86_64',
+    'linux-aarch64-gnu': 'aarch64',
+}
+
 SUPPORTED_RENDERERS = {
-    'renderer-desktop': ('linux-x86_64-gnu', 'android-aarch64-bionic', 'android-armv7-bionic'),
-    'renderer-desktop-encode': ('linux-x86_64-gnu',),
+    'renderer-desktop': (*LINUX_RENDERER_ARCHITECTURES, 'android-aarch64-bionic', 'android-armv7-bionic'),
+    'renderer-desktop-encode': tuple(LINUX_RENDERER_ARCHITECTURES),
     'renderer-desktop-windows': ('windows-x86_64-mingw',),
     'renderer-web': ('emscripten-wasm32-emscripten',),
 }
@@ -91,6 +96,16 @@ def run(args, **kwargs):
 
 def capture(args, **kwargs):
     return subprocess.check_output(list(map(str, args)), text=True, **kwargs).strip()
+
+
+def linux_renderer_compiler(target):
+    compiler = os.environ.get('CC', 'cc')
+    triple = capture([compiler, '-dumpmachine'])
+    architecture, _, platform = triple.partition('-')
+    expected = LINUX_RENDERER_ARCHITECTURES[target]
+    if architecture != expected or 'linux' not in platform.split('-'):
+        raise ValueError(f'CC must target Linux {expected} for {target}, got {triple}')
+    return compiler
 
 
 def options():
@@ -278,13 +293,10 @@ def build(name, target, stage, root):
         meta['link_flags'] = ['-lm']
     elif name in ('renderer-desktop', 'renderer-desktop-encode'):
         encode = name == 'renderer-desktop-encode'
+        cc = linux_renderer_compiler(target)
         packages = ['sdl2', 'cairo', 'freetype2', 'pangocairo', 'fontconfig', 'gio-2.0']
         meta['compile_flags'] = shlex.split(capture(['pkg-config', '--cflags', *packages]))
         meta['link_flags'] = shlex.split(capture(['pkg-config', '--libs', *packages])) + ['-ldl', '-lm', '-lpthread']
-        cc = os.environ.get('CC', 'cc')
-        triple = capture([cc, '-dumpmachine'])
-        if 'x86_64' not in triple or 'linux' not in triple:
-            raise ValueError('CC must target Linux x86_64')
         with tempfile.TemporaryDirectory(prefix='.build-', dir=stage) as temporary:
             work = Path(temporary)
             if encode:
