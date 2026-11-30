@@ -60,6 +60,7 @@ uppercase ASCII, named keys from 256 (Escape), as `desktop_keys` maps SDL's.
 `canvas_app_run.CanvasAppMainLoop()` runs an AppContext app compiled into
 its page. Bind `canvas_app_run:CanvasAppMain=app:Main`. Private documents retain
 `/kryon-apps/<app id>` on IndexedDB. The bare runner supports mini mode only.
+The runner clears the canvas with the active theme's frame background.
 
 A host may install `canvas_app_hooks.CanvasAppHooks` with `CanvasAppUseHooks`
 before entering the loop. Every callback is optional: `start(mini) -> bool`

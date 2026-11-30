@@ -19,6 +19,8 @@ using Host :: #import "Canvas";
 #import "key_input"
 #import "canvas_events"
 TextField :: #import "textfield";
+Drawing :: #import "drawing_props";
+FrameTheme :: #import "frame_theme";
 #import "theme"
 #import "app_protocol"
 #import "app_files"
@@ -233,6 +235,7 @@ CanvasAppFrame :: (session: Session, viewport: Rectangle) -> bool {
         canvas_app_modifiers, CanvasAppFieldInput())
     if replacement < 0 { EndCanvasFrame(); return false }
     if replacement == 0 { unused CanvasAppMain() }
+    CanvasFrameBackground(Drawing.ColorFromPacked(FrameTheme.FrameThemeBackground()))
     if EndCanvasUiFrame(session) != cast(FrameStatus)FrameOk {
         EndCanvasFrame()
         return false
