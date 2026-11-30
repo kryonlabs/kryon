@@ -178,7 +178,7 @@ endif
 header-check:
 	sh tools/check-zi-header-free.sh
 
-project-test: project-toolchain build/bin/kryon
+project-test: project-toolchain build/bin/kryon $(PLAYER)
 	mkdir -p build/project
 	$(ZIRAN_DIR)/build/bin/ziran bundle --root tests --module-path src/project \
 		--entry project_options_test:ProjectOptionsTest \
@@ -530,7 +530,7 @@ watch-test:
 	@rm -rf build/test/watch
 	@env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS \
 		HARMONY_DESKTOP_RECOVERY=0 YUE_DESKTOP_RECOVERY=0 ZIRAN_BIN="$(ZIRAN_BIN)" \
-		"$(ZIRAN_BIN)" run --target=c tests/watch_test.zi
+		"$(ZIRAN_BIN)" run --project --target=c --root tests --module-path src/project tests/watch_test.zi
 test: watch-test
 
 # The test driver names the fix when no app answers.

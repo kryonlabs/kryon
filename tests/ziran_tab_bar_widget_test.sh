@@ -20,12 +20,19 @@ env -u DISPLAY -u WAYLAND_DISPLAY "$work/saved-c/app"
 
 # The same Tab routing contract also executes in WebAssembly in Chromium.
 # No owner display or profile is inherited.
-if test -n "${EMCC:-}" && test -x "$EMCC" && command -v chromium >/dev/null; then
+browser=${CHROMIUM:-chromium}
+if test -n "${EMCC:-}" && test -x "$EMCC" &&
+    { test -n "${CHROMIUM:-}" || command -v "$browser" >/dev/null; }; then
+    # Keep file:// assets and the private profile in the confined browser's runtime.
+    browser_root=${KRYON_TEST_RUNTIME:-$work}
+    mkdir -p "$browser_root"
+    browser_work=$(mktemp -d "$browser_root/tab.XXXXXX")
+    trap 'rm -rf "$work" "$browser_work"' EXIT HUP INT TERM
     "$EMCC" -std=c11 -I"$ziran_root/include" -I"$work/native-c" \
         "$work/native-c"/*.c -sENVIRONMENT=web -sINVOKE_RUN=0 \
         -sEXPORTED_FUNCTIONS='["_main"]' -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576 \
-        -o "$work/browser.js"
-    cat > "$work/browser.html" <<'HTML'
+        -o "$browser_work/browser.js"
+    cat > "$browser_work/browser.html" <<'HTML'
 <!doctype html><body>pending<script>
 var Module={onRuntimeInitialized(){
 try { document.body.textContent='tab:'+Module._main(); }
@@ -33,15 +40,15 @@ catch(e) { document.body.textContent='failed:'+e; }
 }};
 </script><script src="browser.js"></script>
 HTML
-    mkdir -p "$work/home/runtime" "$work/home/config" "$work/home/data" "$work/home/cache" "$work/home/state"
-    chmod 700 "$work/home/runtime"
-    env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS -u SESSION_MANAGER \
-        HOME="$work/home" XDG_RUNTIME_DIR="$work/home/runtime" \
-        XDG_CONFIG_HOME="$work/home/config" XDG_DATA_HOME="$work/home/data" \
-        XDG_CACHE_HOME="$work/home/cache" XDG_STATE_HOME="$work/home/state" YUE_DESKTOP_RECOVERY=0 \
-        timeout 45 chromium --headless --no-sandbox --disable-gpu --no-first-run \
-        --allow-file-access-from-files --user-data-dir="$work/profile" \
-        --virtual-time-budget=30000 --dump-dom "file://$work/browser.html" \
+    mkdir -p "$browser_work/config" "$browser_work/data" "$browser_work/cache" "$browser_work/state"
+    env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS -u SESSION_MANAGER \
+        TMPDIR="$browser_work" XDG_RUNTIME_DIR="$browser_work" \
+        XDG_CONFIG_HOME="$browser_work/config" XDG_DATA_HOME="$browser_work/data" \
+        XDG_CACHE_HOME="$browser_work/cache" XDG_STATE_HOME="$browser_work/state" \
+        HARMONY_DESKTOP_RECOVERY=0 YUE_DESKTOP_RECOVERY=0 \
+        timeout 45 "$browser" --headless --no-sandbox --disable-gpu --no-first-run \
+        --allow-file-access-from-files --user-data-dir="$browser_work/profile" \
+        --virtual-time-budget=30000 --dump-dom "file://$browser_work/browser.html" \
         > "$work/browser-dom" 2> "$work/browser-errors"
     rg -q '<body>tab:0</body>' "$work/browser-dom" || {
         head -c 1000 "$work/browser-dom"

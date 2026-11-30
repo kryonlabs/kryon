@@ -5,7 +5,7 @@ module_roots = ["src/ui", "src/backend", "src/ui/alert", "src/ui/avatar", "src/u
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "f065682d0dd8def8cb411d1362694d7378f7c172"
+ref = "52aa406339da1e6d3c064d785f266dc87bdfd57d"
 
 [dependencies.libwebp]
 git = "https://github.com/webmproject/libwebp.git"

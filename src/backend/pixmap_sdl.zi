@@ -2,6 +2,8 @@
 // This chooses the transport of those pixels; it does not draw UI or own
 // the window, texture, event loop, or raster workers.
 #import "std/c_string"
+TextBytes :: #import "std/byte_text_linux";
+TextTools :: #import "std/text_tools";
 
 sdl :: #system_library "SDL2";
 GetHint :: (name: *u8) -> *u8 #foreign sdl "SDL_GetHint";
@@ -13,18 +15,6 @@ CurrentGlContext :: () -> *void #foreign sdl "SDL_GL_GetCurrentContext";
 GlGetString :: #type (name: u32) -> *u8 #c_call;
 GetGlProcAddress :: (name: *u8) -> GlGetString #foreign sdl "SDL_GL_GetProcAddress";
 
-TextContains :: (text: *u8, part: string) -> bool {
-    if text == null { return false }
-    at: s64
-    while text[at] != cast(u8)0 {
-        offset: s64
-        while offset < part.count && text[at + offset] == part[offset] { offset += 1 }
-        if offset == part.count { return true }
-        at += 1
-    }
-    return false
-}
-
 // Software GL drivers (llvmpipe/softpipe on headless Xvfb) paint on the CPU
 // anyway; avoid them unless KRYON_PIXMAP_GPU=1 explicitly forces GPU testing.
 SoftwareGlDriver :: () -> bool {
@@ -33,9 +23,9 @@ SoftwareGlDriver :: () -> bool {
     if !CopyCString("glGetString", name[:]) { return false }
     get := GetGlProcAddress(*name[0])
     if get == null { return false }
-    driver := get(cast(u32)0x1F01) // GL_RENDERER
-    return TextContains(driver, "llvmpipe") || TextContains(driver, "softpipe") ||
-        TextContains(driver, "Software")
+    driver := TextBytes.TextFromCString(get(cast(u32)0x1F01)) // GL_RENDERER
+    return TextTools.TextContains(driver, "llvmpipe") || TextTools.TextContains(driver, "softpipe") ||
+        TextTools.TextContains(driver, "Software")
 }
 
 // Call on the window's owner thread, before creating its pixel texture.

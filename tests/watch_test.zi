@@ -9,6 +9,7 @@
 #import "std/process_run_linux"
 #import "std/timer_linux"
 #import "std/text_tools"
+#import "toolchain_pin"
 using Vectors :: #import "vec";
 
 failures: s32;
@@ -28,11 +29,11 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "ef3f600d0434282b0d994a46a171042362e6c4fc"
+ref = "master"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "6dd57498151ea2d0cb08db5f835aa2593aaef7e7"
+ref = "master"
 
 [tool.kryon]
 default_profile = "desktop"
@@ -82,9 +83,14 @@ main :: () -> s32 {
     root := WorkingDirectory()
     project := JoinPath(root, "build/test/watch")
     overrides: Vec(u8)
+    manifest: [2048]u8
+    pins: [2]TablePin = .[
+        .{table = "[toolchain]", git = KryonZiranGit, ref = KryonZiranRef},
+        .{table = "[dependencies.kryon]", git = KryonGit, ref = KryonRef}]
+    contents := PinTables(Manifest, pins[:], manifest[:])
     BuilderPrint(*overrides, "[overrides]\nkryon = \"%\"\n", root)
-    if !CreateDirectories(JoinPath(project, "src")) ||
-        !WriteEntireFile(JoinPath(project, "ziran.toml"), Manifest) ||
+    if contents == "" || !CreateDirectories(JoinPath(project, "src")) ||
+        !WriteEntireFile(JoinPath(project, "ziran.toml"), contents) ||
         !WriteEntireFile(JoinPath(project, "ziran.local.toml"), BuilderFinish(overrides)) ||
         !WriteApp(project, "Version one") {
         print("watch: FAIL cannot write the project\n")

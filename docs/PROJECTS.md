@@ -50,11 +50,11 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "f065682d0dd8def8cb411d1362694d7378f7c172"
+ref = "52aa406339da1e6d3c064d785f266dc87bdfd57d"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "d30caef5a67001cb19bfbe0c0c1b88a93b47c4a5"
+ref = "5ea2f9a3889401a5d94f97d083f5716140343a2a"
 
 [tool.kryon]
 default_profile = "desktop"

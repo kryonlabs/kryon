@@ -39,6 +39,25 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Select the verified native TSX toolchain with checked indirect C-call pointer
+  conversion, using the same compiler revision in project defaults and templates.
+- Read the OpenGL renderer name as one bounded borrowed string, avoiding a
+  second raw pointer scanner during checked native startup.
+- Keep PDF measurement and drawing on the same wrapped layout, preserving final
+  lines with current Pango while clipping drawing to the requested bounds.
+- Exercise live-reload projects with the same published toolchain and library
+  pins as new projects, instead of building a separate older compiler.
+- Build the checkout's portable desktop runtime before project tests register it,
+  so a clean checkout runs the same project-entry checks as a warmed build.
+- Run TabBar WebAssembly verification from a private browser-accessible runtime,
+  preserving its real tab-routing assertion with confined Chromium installs.
+- Configure Android notification export fixtures from a clean generated build,
+  so an earlier compiler path cannot leak into the current linker check.
+- Match the test-driver error reporter's native `write` result width on
+  32-bit hosts and WebAssembly.
+- Start and upgrade projects with the published Android lifecycle and portable
+  audio fixes, selecting the same Kryon revision as the matching CSS package.
+
 - Preserve music position and stream readiness in every desktop audio reply,
   including pause, so controls observe the same state as subsequent status reads.
   Run the existing native, saved IR, hosted ZX and browser Opus transport check

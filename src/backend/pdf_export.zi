@@ -40,7 +40,6 @@ PdfMoveTo :: (paint: *void, x: float64, y: float64) #foreign cairo "cairo_move_t
 PdfLayoutNew :: (paint: *void) -> *void #foreign pango "pango_cairo_create_layout";
 PdfLayoutText :: (layout: *void, text: *u8, count: s32) #foreign pango "pango_layout_set_text";
 PdfLayoutWidth :: (layout: *void, width: s32) #foreign pango "pango_layout_set_width";
-PdfLayoutHeight :: (layout: *void, height: s32) #foreign pango "pango_layout_set_height";
 PdfLayoutWrap :: (layout: *void, wrap: s32) #foreign pango "pango_layout_set_wrap";
 PdfLayoutAlign :: (layout: *void, align: s32) #foreign pango "pango_layout_set_alignment";
 PdfLayoutFont :: (layout: *void, description: *void) #foreign pango "pango_layout_set_font_description";
@@ -145,14 +144,13 @@ PdfStringData :: (value: string) -> *u8 {
 }
 
 #scope_file
-// Measurement and drawing share font selection and wrapping. Omitting the
-// height leaves the new Pango layout unbounded so pagination can measure all
-// lines before deciding which page they fit on.
-PdfTextLayout :: (document: *PdfDocument, value: string, width: float64, height: float64,
+// Measurement and drawing share the complete wrapped layout. Pango's height
+// limit is defined only for ellipsized text; PDF bounds clip at drawing time.
+PdfTextLayout :: (document: *PdfDocument, value: string, width: float64,
     size: float64, centered: bool, bold: bool) -> *void {
     if document == null || document.paint == null || value.count == 0 || value.count > 2147483647 ||
         !Utf8.Valid(value) || !(width > 0.0) || width > 2097151.0 ||
-        !(size > 0.0) || size > 2097151.0 || height > 2097151.0 { return null }
+        !(size > 0.0) || size > 2097151.0 { return null }
     layout := PdfLayoutNew(document.paint)
     description := PdfFontNew()
     if layout == null || description == null {
@@ -169,7 +167,6 @@ PdfTextLayout :: (document: *PdfDocument, value: string, width: float64, height:
     PdfLayoutFont(layout, description)
     PdfLayoutText(layout, PdfStringData(value), cast(s32)value.count)
     PdfLayoutWidth(layout, cast(s32)(width * 1024.0))
-    if height > 0.0 { PdfLayoutHeight(layout, cast(s32)(height * 1024.0)) }
     PdfLayoutWrap(layout, 2)
     PdfLayoutAlign(layout, ifx centered then 1 else 0)
     return layout
@@ -180,7 +177,7 @@ PdfTextLayout :: (document: *PdfDocument, value: string, width: float64, height:
 // Returns zero for empty/invalid text, invalid dimensions or a closed document.
 PdfTextHeight :: (document: *PdfDocument, value: string, width: float64, size: float64,
     bold: bool = false) -> s32 {
-    layout := PdfTextLayout(document, value, width, 0.0, size, false, bold)
+    layout := PdfTextLayout(document, value, width, size, false, bold)
     if layout == null { return 0 }
     defer PdfObjectFree(layout)
     text_width: s32; text_height: s32
@@ -192,14 +189,18 @@ PdfTextHeight :: (document: *PdfDocument, value: string, width: float64, size: f
 // be selected, searched and extracted. Pango wraps words inside bounds.
 PdfText :: (document: *PdfDocument, value: string, bounds: PdfBounds, size: float64,
     color: u32 = 0x3e332aff, centered: bool = true, bold: bool = false) -> bool {
-    if !(bounds.height > 0.0) { return false }
-    layout := PdfTextLayout(document, value, bounds.width, bounds.height, size, centered, bold)
+    if !(bounds.height > 0.0) || bounds.height > 2097151.0 { return false }
+    layout := PdfTextLayout(document, value, bounds.width, size, centered, bold)
     if layout == null { return false }
     defer PdfObjectFree(layout)
     text_width: s32; text_height: s32
     PdfLayoutSize(layout, *text_width, *text_height)
     y := bounds.y
     if cast(float64)text_height < bounds.height { y += (bounds.height - cast(float64)text_height) / 2.0 }
+    PdfSave(document.paint)
+    defer PdfRestore(document.paint)
+    PdfRectangle(document.paint, bounds.x, bounds.y, bounds.width, bounds.height)
+    PdfClip(document.paint)
     PdfSetSourceRGBA(document.paint, cast(float64)(color >> 24) / 255.0,
         cast(float64)((color >> 16) & cast(u32)255) / 255.0,
         cast(float64)((color >> 8) & cast(u32)255) / 255.0,

@@ -111,7 +111,7 @@
     // a reply that cannot come.
     test_driver_c :: #system_library "c";
     TestDriverEnvironment :: (name: *u8) -> *u8 #foreign test_driver_c "getenv";
-    TestDriverReport :: (descriptor: s32, text: *u8, count: usize) -> s64 #foreign test_driver_c "write";
+    TestDriverReport :: (descriptor: s32, text: *u8, count: usize) -> isize #foreign test_driver_c "write";
     TestDriverStop :: (status: s32) #foreign test_driver_c "exit";
     test_driver_checked: bool;
     TestDriverRequired :: () {

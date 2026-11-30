@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import os
 import signal
+import shutil
 import subprocess
 from toolchain import ROOT, ZIRAN, ZIRAN_ROOT
 
@@ -107,6 +108,7 @@ target_link_libraries(main PRIVATE m)
 kryon_android_host(main ${{sources}})
 ''')
             build = project / 'build'
+            shutil.rmtree(build, ignore_errors=True)
             command = ['cmake', '-S', project, '-B', build]
             if args.ndk:
                 command += [f'-DCMAKE_TOOLCHAIN_FILE={args.ndk}/build/cmake/android.toolchain.cmake',

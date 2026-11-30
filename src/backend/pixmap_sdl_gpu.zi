@@ -8,6 +8,7 @@
 #import "std/c_string"
 #import "vec"
 Pixels :: #import "pixmap";
+Sdl :: #import "pixmap_sdl";
 #import "pixmap_gpu"
 
 sdl :: #system_library "SDL2";
@@ -32,8 +33,6 @@ RendererDetails :: struct {
     max_height: s32
 }
 GetRendererInfo :: (renderer: *void, info: *RendererDetails) -> s32 #foreign sdl "SDL_GetRendererInfo";
-GlGetString :: #type (name: u32) -> *u8 #c_call;
-GetProcAddress :: (name: *u8) -> GlGetString #foreign sdl "SDL_GL_GetProcAddress";
 
 GpuArgb :: 372645892; // SDL_PIXELFORMAT_ARGB8888
 GpuArea :: struct { x: s32; y: s32; width: s32; height: s32 }
@@ -51,28 +50,6 @@ gpu_seen_revision: u64;
 gpu_premultiply: Vec(u32);
 
 PixmapGpuEnabled :: () -> bool { return pixmap_gpu_active }
-
-Contains :: (text: *u8, part: string) -> bool {
-    if text == null { return false }
-    at: s64
-    while text[at] != cast(u8)0 {
-        offset: s64
-        while offset < part.count && text[at + offset] == part[offset] { offset += 1 }
-        if offset == part.count { return true }
-        at += 1
-    }
-    return false
-}
-
-// A software GL driver paints on the CPU anyway, and less efficiently than the
-// raster it would replace.
-SoftwareDriver :: () -> bool {
-    name: [16]u8; if !CopyCString("glGetString", name[:]) { return true }
-    get := GetProcAddress(*name[0])
-    if get == null { return false }
-    driver := get(cast(u32)0x1F01) // GL_RENDERER
-    return Contains(driver, "llvmpipe") || Contains(driver, "softpipe") || Contains(driver, "Software")
-}
 
 // SDL applies this at once, to commands already queued, and its GL driver binds
 // the texture without noting it. Draw what is queued first; an atlas upload then
@@ -110,7 +87,7 @@ PixmapGpuOpen :: (renderer: *void) -> bool {
     info: RendererDetails
     if disabled || GetRendererInfo(renderer, *info) != 0 { return false }
     if (info.flags & cast(u32)8) == cast(u32)0 { return false } // SDL_RENDERER_TARGETTEXTURE
-    if !forced && ((info.flags & cast(u32)2) == cast(u32)0 || SoftwareDriver()) { return false }
+    if !forced && ((info.flags & cast(u32)2) == cast(u32)0 || Sdl.SoftwareGlDriver()) { return false }
     if (info.max_width > 0 && info.max_width < PixmapGpuAtlasSide) || (info.max_height > 0 && info.max_height < PixmapGpuAtlasSide) { return false }
     gpu_renderer = renderer
     if !OpenAtlas() { return false }

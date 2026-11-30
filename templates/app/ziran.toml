@@ -7,16 +7,16 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "f065682d0dd8def8cb411d1362694d7378f7c172"
+ref = "52aa406339da1e6d3c064d785f266dc87bdfd57d"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "55a24a22b03aec8afd4ab6d47d4114e2bc7b8a57"
+ref = "5ea2f9a3889401a5d94f97d083f5716140343a2a"
 
 # Look presets (classic, lightfield, material), pinned with the same Kryon.
 [dependencies.css]
 git = "https://git.waozi.xyz/kryonlabs/css.git"
-ref = "6f9aec1facf29b4411f9f7344b9d7c3d76768fc2"
+ref = "5ce5b2e6a2732b0ab7d94c813ec1ea4765deadb9"
 
 [install]
 bin = "{{name}}"
