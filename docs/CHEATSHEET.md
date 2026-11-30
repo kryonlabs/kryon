@@ -52,10 +52,10 @@ git = "https://git.waozi.xyz/ziranlang/ziran.git"
 ref = "52aa406339da1e6d3c064d785f266dc87bdfd57d"
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "5ea2f9a3889401a5d94f97d083f5716140343a2a"
+ref = "7f9c3c4811cf921204a4af4128a250ac8a1e3d17"
 [dependencies.css]
 git = "https://git.waozi.xyz/kryonlabs/css.git"
-ref = "5ce5b2e6a2732b0ab7d94c813ec1ea4765deadb9"
+ref = "b92d1b5fb1e6a5dd33bc1c9199984ddc623cb2a5"
 [tool.kryon]
 default_profile = "desktop"
 [tool.kryon.profiles.desktop]

@@ -11,7 +11,7 @@ ref = "52aa406339da1e6d3c064d785f266dc87bdfd57d"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"
-ref = "5ea2f9a3889401a5d94f97d083f5716140343a2a"
+ref = "7f9c3c4811cf921204a4af4128a250ac8a1e3d17"
 
 [install]
 bin = "{{name}}"

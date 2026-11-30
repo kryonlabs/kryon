@@ -614,8 +614,10 @@ image_bytes: s64;
 image_frame: u64;
 CAIRO_IMAGE_IDLE_FRAMES :: 240;
 CAIRO_IMAGE_CACHE_BYTES :: 50331648;
-// Freed decoded bytes often stay resident in libc arena pages; hand them back.
-MallocTrim :: (pad: s64) -> s32 #foreign libc "malloc_trim";
+// The Linux glibc allocator can return freed picture arenas to the OS.
+#if OS == .LINUX && !#defined(ANDROID_BUILD) {
+    MallocTrim :: (pad: usize) -> s32 #foreign libc "malloc_trim";
+}
 
 // File pictures arrive with the first picture a program asks the size of:
 // every widget that draws one lays it out from its size first (see
@@ -1457,7 +1459,9 @@ CairoReleaseIdleImages :: () {
     }
     if removed {
         PaintResourcesChanged()
-        MallocTrim(0)
+        #if OS == .LINUX && !#defined(ANDROID_BUILD) {
+            MallocTrim(0)
+        }
     }
 }
 

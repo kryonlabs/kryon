@@ -39,6 +39,10 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Limit the Cairo picture cache's glibc arena trim to Linux and use the native
+  `size_t` ABI, so the real Windows host links without `malloc_trim`.
+- Align new-project and upgrade defaults with the verified SDK52 Kryon/CSS
+  package set across all four templates and the project documentation.
 - Select the verified native TSX toolchain with checked indirect C-call pointer
   conversion, using the same compiler revision in project defaults and templates.
 - Read the OpenGL renderer name as one bounded borrowed string, avoiding a
