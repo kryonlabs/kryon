@@ -39,9 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
-- Draw GPU circles and rounded rectangles on whole device pixels, so their
-  four corners match at fractional zoom instead of leaving a flat, darker
-  edge along the bottom and right.
+- Draw GPU circles and rounded rectangles as one anti-aliased shape on whole
+  device pixels, so they stay round at fractional zoom instead of showing a
+  flat, darker edge along the bottom and right.
 - Limit the Cairo picture cache's glibc arena trim to Linux and use the native
   `size_t` ABI, so the real Windows host links without `malloc_trim`.
 - Align new-project and upgrade defaults with the verified SDK52 Kryon/CSS

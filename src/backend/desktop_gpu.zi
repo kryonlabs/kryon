@@ -72,13 +72,6 @@ DesktopGpuBatch :: struct {
     count: s32
 }
 
-// Cached rounded-corner quarter-disk alpha mask in the GPU atlas.
-DesktopGpuCorner :: struct {
-    radius: s32
-    x: s32
-    y: s32
-}
-
 // Cached Pango/Cairo text run packed into the GPU atlas.
 DESKTOP_GPU_TEXT_KEY_LIMIT :: 128;
 DESKTOP_GPU_TEXT_SLOTS :: 256;
@@ -116,8 +109,6 @@ DesktopGpuImageEntry :: struct {
 DESKTOP_GPU_FORMAT :: 372645892; // SDL_PIXELFORMAT_ARGB8888
 DESKTOP_GPU_ATLAS_SIDE :: 2048;
 DESKTOP_GPU_WHITE_SIDE :: 4;
-DESKTOP_GPU_CORNER_MAX :: 128;
-DESKTOP_GPU_CORNER_SLOTS :: 64;
 
 #scope_module
 gpu_active: bool;
@@ -139,8 +130,6 @@ gpu_clear_pending: bool;
 gpu_clear_color: Color;
 gpu_vertices: Vec(DesktopGpuVertex);
 gpu_batches: Vec(DesktopGpuBatch);
-gpu_corners: [DESKTOP_GPU_CORNER_SLOTS]DesktopGpuCorner;
-gpu_corner_count: s32;
 gpu_texts: [DESKTOP_GPU_TEXT_SLOTS]DesktopGpuTextEntry;
 gpu_images: [DESKTOP_GPU_IMAGE_SLOTS]DesktopGpuImageEntry;
 gpu_scratch_pixels: Vec(u32);
@@ -188,7 +177,6 @@ AtlasReset :: () {
     gpu_atlas_x = DESKTOP_GPU_WHITE_SIDE + 2
     gpu_atlas_y = 0
     gpu_atlas_row = DESKTOP_GPU_WHITE_SIDE + 2
-    gpu_corner_count = 0
     for i: cast(s32)0..DESKTOP_GPU_TEXT_SLOTS - 1 { gpu_texts[i] = .{} }
 }
 
@@ -279,49 +267,6 @@ PushSolidQuad :: (x0: float32, y0: float32, x1: float32, y1: float32, c: Color) 
     no_clip: DesktopGpuRect
     w := WhiteUv()
     PushQuad(gpu_atlas, false, false, no_clip, x0, y0, x1, y1, w, w, w, w, c)
-}
-
-CornerMask :: (radius: s32, out_x: *s32, out_y: *s32) -> bool {
-    if radius <= 0 || radius > DESKTOP_GPU_CORNER_MAX { return false }
-    for i: cast(s32)0..gpu_corner_count - 1 {
-        if gpu_corners[i].radius == radius {
-            out_x.* = gpu_corners[i].x
-            out_y.* = gpu_corners[i].y
-            return true
-        }
-    }
-    ax: s32; ay: s32
-    if !AtlasReserve(radius, radius, *ax, *ay) { return false }
-    total := cast(s64)radius * cast(s64)radius
-    limit := ifx gpu_scratch_pixels.capacity > total then gpu_scratch_pixels.capacity else total
-    if !VecResizeBounded(gpu_scratch_pixels, total, limit) { return false }
-    rf := cast(float64)radius
-    // 4x4 supersampled quarter-circle coverage (top-left corner: circle center at (r, r)).
-    for py: cast(s32)0..radius - 1 {
-        for px: cast(s32)0..radius - 1 {
-            hits: s32 = 0
-            for sy: cast(s32)0..3 {
-                dy := rf - (cast(float64)py + (cast(float64)sy + 0.5) * 0.25)
-                for sx: cast(s32)0..3 {
-                    dx := rf - (cast(float64)px + (cast(float64)sx + 0.5) * 0.25)
-                    if dx * dx + dy * dy <= rf * rf { hits += 1 }
-                }
-            }
-            cov := cast(u32)((hits * 255 + 8) / 16)
-            // Premultiplied white (cov, cov, cov, cov) in ARGB8888.
-            gpu_scratch_pixels[cast(s64)py * cast(s64)radius + cast(s64)px] =
-            (cov << cast(u32)24) | (cov << cast(u32)16) | (cov << cast(u32)8) | cov
-        }
-    }
-    area: DesktopGpuRect = .{ax, ay, radius, radius}
-    if UpdateTexture(gpu_atlas, cast(*void)*area, cast(*void)*gpu_scratch_pixels[0],
-        radius * 4) != 0 { return false }
-    if gpu_corner_count < DESKTOP_GPU_CORNER_SLOTS {
-        gpu_corners[gpu_corner_count] = DesktopGpuCorner.{radius, ax, ay}
-        gpu_corner_count += 1
-    }
-    out_x.* = ax; out_y.* = ay
-    return true
 }
 
 HashTextKey :: (value: string, font: s32, family: s32, weight: s32,
@@ -664,9 +609,8 @@ PushRoundedFill :: (bounds: Rectangle, radius: float32, color: Color) {
         full, radius - 0.5, color, segments)
 }
 
-// The first pixel whose center lies at or after a device edge. Whole-pixel
-// corners map each mask texel onto exactly one pixel center, so all four
-// mirrored corners sample the same coverage.
+// The first pixel whose center lies at or after a device edge. Fills on whole
+// pixels match the software rasterizer and keep circles symmetric.
 PixelEdge :: (device: float64) -> float32 {
     return cast(float32)CeilInteger(cast(float32)(device - 0.5))
 }
@@ -692,31 +636,6 @@ DesktopGpuDrawRoundedRect :: (bounds: Rectangle, radius: float32, color: Color,
         PushSolidQuad(x0, y0, x1, y1, c)
         return
     }
-    cr := cast(s32)(r + 0.5)
-    if cr < 1 { cr = 1 }
-    if cast(float32)cr * 2.0 > w { cr = cast(s32)(w * 0.5) }
-    if cast(float32)cr * 2.0 > h { cr = cast(s32)(h * 0.5) }
-    ax: s32; ay: s32
-    if cr > 0 && cr <= DESKTOP_GPU_CORNER_MAX && CornerMask(cr, *ax, *ay) {
-        rf := cast(float32)cr
-        inv := 1.0 / cast(float32)DESKTOP_GPU_ATLAS_SIDE
-        u0 := cast(float32)ax * inv
-        v0 := cast(float32)ay * inv
-        u1 := cast(float32)(ax + cr) * inv
-        v1 := cast(float32)(ay + cr) * inv
-        no_clip: DesktopGpuRect
-        // 4 anti-aliased rounded corners (TL, TR, BR, BL by UV mirror).
-        PushQuad(gpu_atlas, false, false, no_clip, x0, y0, x0 + rf, y0 + rf, u0, v0, u1, v1, c)
-        PushQuad(gpu_atlas, false, false, no_clip, x1 - rf, y0, x1, y0 + rf, u1, v0, u0, v1, c)
-        PushQuad(gpu_atlas, false, false, no_clip, x1 - rf, y1 - rf, x1, y1, u1, v1, u0, v0, c)
-        PushQuad(gpu_atlas, false, false, no_clip, x0, y1 - rf, x0 + rf, y1, u0, v1, u1, v0, c)
-        // 3 interior solid quads.
-        PushSolidQuad(x0 + rf, y0, x1 - rf, y0 + rf, c)
-        PushSolidQuad(x0, y0 + rf, x1, y1 - rf, c)
-        PushSolidQuad(x0 + rf, y1 - rf, x1 - rf, y1, c)
-        return
-    }
-    // The atlas limit must not turn a large rounded fill into an aliased fan.
     PushRoundedFill(Rectangle.{x0, y0, w, h}, r, c)
 }
 
