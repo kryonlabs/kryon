@@ -1,12 +1,18 @@
 // The portable std/date_time host, shared by Kryon's bundle players and the
-// native desktop host library. The std pair reads the same date_time_linux
-// provider bundle_time wraps, and the app_context pair reads bundle_time's
-// platform adapter directly, so every surface answers with one clock.
+// native desktop host library. The std pair reads the platform clock the
+// bundle adapter wraps (the browser on web, date_time_linux on desktop), and
+// the app_context pair reads bundle_time's platform adapter directly, so
+// every surface answers with one clock without dragging libc into Wasm.
 #import "std/bundle_host"
 #import "bundle_time"
 #import "hosted_values"
-Civil :: #import "std/date_time_linux";
 Types :: #import "std/date_time_types";
+#if OS == .WEB {
+    #import "std/web"
+    #import "std/calendar"
+} else {
+    Civil :: #import "std/date_time_linux";
+}
 
 // Standard imports carry the "std_" identity in a checked project and the
 // bare module identity in standalone compilation. Match only these exact
@@ -17,13 +23,35 @@ DateTimeHostProvides :: (module: string, function: string) -> bool {
 }
 
 // Seconds since 1970-01-01 UTC, the exact reading std/date_time expects.
-DateTimeHostUnixNow :: () -> s64 {
-    return Civil.UnixNow()
-}
+#if OS == .WEB {
+    DateTimeHostUnixNow :: () -> s64 {
+        return BundleUnixMilliseconds() / 1000
+    }
 
-// The machine's local civil reading.
-DateTimeHostLocalNow :: () -> Types.LocalDateTime {
-    return Civil.LocalNow()
+    // The browser's local civil reading, one Date object per answer.
+    DateTimeHostLocalNow :: () -> Types.LocalDateTime {
+        scope := WebScope()
+        date := WebNew0(WebGetObject(WebGlobal, WebName("Date")))
+        reading: Types.LocalDateTime
+        reading.year = cast(s32)WebAsNumber(WebCall0(date, WebName("getFullYear")))
+        reading.month = cast(s32)WebAsNumber(WebCall0(date, WebName("getMonth"))) + 1
+        reading.day = cast(s32)WebAsNumber(WebCall0(date, WebName("getDate")))
+        reading.day_of_year = Calendar.DayOfYear(reading.year, reading.month, reading.day)
+        reading.hour = cast(s32)WebAsNumber(WebCall0(date, WebName("getHours")))
+        reading.minute = cast(s32)WebAsNumber(WebCall0(date, WebName("getMinutes")))
+        reading.second = cast(s32)WebAsNumber(WebCall0(date, WebName("getSeconds")))
+        reading.valid = true
+        WebEnd(scope)
+        return reading
+    }
+} else {
+    DateTimeHostUnixNow :: () -> s64 {
+        return Civil.UnixNow()
+    }
+
+    DateTimeHostLocalNow :: () -> Types.LocalDateTime {
+        return Civil.LocalNow()
+    }
 }
 
 // The app_context pair: seconds as a real number and the local zone's

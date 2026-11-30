@@ -1,5 +1,5 @@
 // Local wall time for portable app services on the host's platform.
-#if #defined(PLATFORM_WEB) {
+#if OS == .WEB {
     #import "std/web"
     BundleUnixMilliseconds :: () -> s64 {
         scope := WebScope()
@@ -15,7 +15,7 @@
         WebEnd(scope)
         return -cast(s32)minutes * 60
     }
-} else #if #defined(_WIN32) {
+} else #if OS == .WINDOWS || #defined(_WIN32) {
     kernel32 :: #system_library "kernel32";
     BundleFileTime :: struct { low: u32; high: u32; }
     BundleTimeZone :: struct {
