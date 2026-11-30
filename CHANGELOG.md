@@ -39,6 +39,13 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Draw desktop windows, `zx-desktop` and `libkryon-desktop.so` only on the GPU.
+  Without a hardware SDL renderer that has render-target textures the window
+  does not open and names the missing requirement; there is no Cairo pixel
+  streaming or SDL software surface. Pictures beyond the largest texture draw
+  in tiles, long text runs upload only their visible part, and a failed GPU
+  step fails the frame with its reason. `kryon preview` captures through SDL's
+  `offscreen` driver.
 - Draw GPU circles and rounded rectangles as one anti-aliased shape on whole
   device pixels, so they stay round at fractional zoom instead of showing a
   flat, darker edge along the bottom and right.

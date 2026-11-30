@@ -19,7 +19,7 @@ for name in ('DISPLAY','WAYLAND_DISPLAY','XAUTHORITY','GDK_DISPLAY','DBUS_SESSIO
              'GNOME_DESKTOP_SESSION_ID','KDE_FULL_SESSION',
              'KRYON_CAPTURE_PATH','KRYON_TEST_DRIVER'):
     ENV.pop(name, None)
-ENV.update(YUE_DESKTOP_RECOVERY='0', TMPDIR=str(OUTPUT), SDL_RENDER_DRIVER='software')
+ENV.update(YUE_DESKTOP_RECOVERY='0', TMPDIR=str(OUTPUT))
 ENV['KRYON_APP_DATA'] = str(OUTPUT / 'portable-data')
 ENV.setdefault('EM_CACHE', str(ROOT / 'build/emscripten-cache'))
 

@@ -22,7 +22,7 @@ using Geometry :: #import "geometry";
         theme := Env.EnvironmentRead("KRYON_PREVIEW_THEME", theme_bytes[:]).value
         width := Env.EnvironmentRange("KRYON_PREVIEW_WIDTH", 1, 4096, scratch[:])
         height := Env.EnvironmentRange("KRYON_PREVIEW_HEIGHT", 1, 4096, scratch[:])
-        if Env.EnvironmentRead("SDL_VIDEODRIVER", scratch[:]).value != "dummy" ||
+        if Env.EnvironmentRead("SDL_VIDEODRIVER", scratch[:]).value != "offscreen" ||
         !Raster.CaptureRequested() || (theme != "light" && theme != "dark") ||
         !width.is_ok || !height.is_ok {
             return Desktop.DesktopError("kryon: invalid headless capture settings; use kryon preview")

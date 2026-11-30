@@ -9,7 +9,7 @@ unset SESSION_MANAGER DESKTOP_SESSION XDG_SESSION_ID XDG_SESSION_TYPE
 unset SDL_WINDOWID WAYLAND_SOCKET
 export HARMONY_DESKTOP_RECOVERY=0 YUE_DESKTOP_RECOVERY=0
 export TMPDIR="$work" XDG_RUNTIME_DIR="$work/runtime"
-export SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
+export SDL_VIDEODRIVER=x11
 libs="$(pkg-config --libs sdl2 cairo freetype2 pangocairo fontconfig glib-2.0) -lX11 -lXtst -lm -lpthread"
 source="$repo/tests/desktop_pointer_test.zi"
 LDLIBS="$libs" "$ziran" build --project --root "$repo/tests" \

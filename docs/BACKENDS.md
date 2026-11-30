@@ -64,7 +64,7 @@ in the application.
 | Profile backend | Native frame host | Presentation |
 | --- | --- | --- |
 | `terminal` | `frames_terminal.zi` | 80 × 24 terminal cells via `terminal.zi` |
-| `desktop` | `frames_desktop.zi` | SDL2 window with Cairo raster |
+| `desktop` | `frames_desktop.zi` | SDL2 window drawn on the GPU; Cairo rasterizes text |
 | `canvas` | `frames_web.zi` | WebGL2 page with Emscripten and Asyncify |
 | `android` | `android_run.zi` | Android NativeActivity package with direct `ANativeWindow` pixel presentation |
 
@@ -72,7 +72,17 @@ The small application surface selects the host from the compile-time target.
 Import `kryon/app` and call `App.Run(window, draw)`: C/Linux uses
 `kryon/host/desktop`, while C/Web uses `kryon/host/web`. Advanced hosts can
 import those named host packages directly. The desktop implementation uses
-`cairo_raster.zi` and `desktop_loop.zi`.
+`desktop_gpu.zi`, `cairo_raster.zi` and `desktop_loop.zi`.
+
+Desktop windows, `zx-desktop` and `libkryon-desktop.so` draw only on the GPU:
+SDL's hardware renderer with render-target textures (OpenGL, OpenGL ES,
+Direct3D, Metal or Vulkan; `SDL_RENDER_DRIVER` may name one). Private Xvfb
+runs use Mesa's GL, including llvmpipe, and `kryon preview` uses SDL's
+`offscreen` EGL driver. Cairo and Pango rasterize text runs and rounded
+picture cut-outs for upload. A picture larger than the renderer's largest
+texture is drawn in tiles, and a long text run uploads only its visible part.
+Without such a renderer the window does not open and names the missing
+requirement; a failed GPU step fails the frame with its reason.
 
 Direct native Windows builds need a Windows host DLL even when compiled on
 Linux. With MinGW installed, run `make install-windows-host` from the Kryon
@@ -95,8 +105,7 @@ retains explicit driver selection; `KRYON_PIXMAP_GPU=1` requests accelerated
 presentation. Pixel rasterization remains on CPU workers unless the host
 explicitly enables a GPU painter.
 Desktop windows become visible only after their first complete frame has
-been uploaded and presented. A failed initial upload or copy leaves the
-window hidden until presentation succeeds.
+been drawn and presented. A failed initial frame leaves the window hidden.
 
 The `image_preview` module also supplies `ImageCompress` for smaller upright
 JPEG copies. It keeps transparent and animated originals intact and returns

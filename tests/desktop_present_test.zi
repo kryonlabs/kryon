@@ -37,17 +37,23 @@ main :: () -> s32 {
     Desktop.WindowSetVisibleHost(true)
     if Desktop.WindowVisibleHost() { return 24 }
     Quiet()
-    // A failed first upload/copy cannot expose an unpainted native window.
-    Probe.RejectUpdate(true)
-    if Frame(true) || Desktop.WindowVisibleHost() || !Counts(1, 0) { return 22 }
-    Probe.RejectUpdate(false)
+    Probe.Reset()
+    // A failed first draw/copy cannot expose an unpainted native window.
+    Probe.RejectDraw(true)
+    if Frame(true) || Desktop.WindowVisibleHost() || !Counts(0, 0) { return 22 }
+    Probe.RejectDraw(false)
+    Desktop.CloseDesktop()
+    if !Desktop.OpenDesktopSized(160, 120) { return 28 }
+    Desktop.WindowSetVisibleHost(true)
+    Quiet()
+    Probe.Reset()
     Probe.RejectCopy(true)
-    if Frame(true) || Desktop.WindowVisibleHost() || !Probe.Counts(2, 1, 0) { return 23 }
+    if Frame(true) || Desktop.WindowVisibleHost() || !Probe.Counts(0, 1, 0) { return 23 }
     Probe.RejectCopy(false)
     Probe.Reset()
     // The first successful present reveals already-painted pixels, including
     // when the application marked its initial frame unchanged.
-    if !Frame(true) || !Counts(2, 2) || !Desktop.WindowVisibleHost() ||
+    if !Frame(true) || !Counts(0, 1) || !Desktop.WindowVisibleHost() ||
     !Probe.Pixel(Desktop.DesktopWindow(), cast(u32)0xffdc283c) ||
     !Probe.WindowPixel(Desktop.DesktopWindow(), cast(u32)0xffdc283c) { return 2 }
     Probe.Reset()
@@ -66,7 +72,7 @@ main :: () -> s32 {
         if !Probe.Pixel(Desktop.DesktopWindow(), cast(u32)0xffdc283c) { return 17 }
         if !Frame(true) || !Counts(0, 1) { return 8 }
     }
-    // Resize rebinds Cairo to the replacement SDL pixels before reuse.
+    // Resize replaces the GPU target before reuse.
     Probe.Reset()
     if !Desktop.ResizeDesktop(180, 140) || !Frame(true) || !Counts(0, 1) { return 9 }
     Quiet(); Probe.Reset()
@@ -74,8 +80,10 @@ main :: () -> s32 {
     // SDL reset events require presentation even without new app paint.
     for kind: 0x2000..0x2001 {
         Probe.Reset()
-        if !Event(cast(u32)kind, 0, 0) || !Frame(true) || !Counts(0, 1) { return 11 }
-        if !Frame(true) || !Counts(0, 1) { return 12 }
+        atlas: s32 = 0
+        if kind == 0x2001 { atlas = 1 }
+        if !Event(cast(u32)kind, 0, 0) || !Frame(true) || !Counts(atlas, 1) { return 11 }
+        if !Frame(true) || !Counts(atlas, 1) { return 12 }
     }
     // A failed native update leaves the pending presentation available to retry.
     Probe.Reset(); Probe.RejectCopy(true)
@@ -98,7 +106,7 @@ main :: () -> s32 {
     if !Desktop.OpenDesktopSized(160, 120) { return 25 }
     Desktop.WindowSetVisibleHost(false)
     Probe.Reset()
-    if !Frame(false) || Desktop.WindowVisibleHost() || !Counts(1, 1) { return 26 }
+    if !Frame(false) || Desktop.WindowVisibleHost() || !Counts(0, 1) { return 26 }
     Desktop.WindowSetVisibleHost(true)
     if !Desktop.WindowVisibleHost() ||
     !Probe.Pixel(Desktop.DesktopWindow(), cast(u32)0xffdc283c) { return 27 }

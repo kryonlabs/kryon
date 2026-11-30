@@ -52,9 +52,9 @@ While pure/console/file/clock `zx2native` ELFs stay fully static (no
 `PT_INTERP` or `PT_DYNAMIC`), graphical desktop `zx2native` executables link
 `libkryon-desktop.so` dynamically so portable `.zx` UI programs run at native
 speed on the platform's real SDL2 hardware GPU 2D renderer (`desktop_gpu.zi`
-using `SDL_RenderGeometry`, retained GPU target textures, and a GPU atlas for
-rounded corners, cached Pango/Cairo text runs, and images) instead of a
-CPU-only software rasterizer. `make zx-window-test`
+using `SDL_RenderGeometry`, retained GPU target textures, a GPU atlas for
+cached Pango/Cairo text runs, and cached image textures); it has no CPU
+software route. `make zx-window-test`
 checks `window.tsx` on a private Xvfb, and that with no library registered
 `zx2native` stops at the gap naming `ZxWindowOpenHost`. In
 the browser, a project profile with `backend = "canvas"` and `codegen = "zx"`

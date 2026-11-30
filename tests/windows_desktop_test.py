@@ -176,8 +176,7 @@ def sdk_artifact():
 def private(zx_linked):
     ENV.update(DISPLAY=os.environ['DISPLAY'], XAUTHORITY=os.environ['XAUTHORITY'], WINEPREFIX=str(WORK / 'wine-prefix'),
                WINEARCH='win64', WINEDEBUG='-all', WINEDLLOVERRIDES='mscoree,mshtml=',
-               KRYON_FONT_PATH='Z:' + str(WORK / 'kryon-font.ttf'),
-               SDL_RENDER_DRIVER='software')
+               KRYON_FONT_PATH='Z:' + str(WORK / 'kryon-font.ttf'))
     # Wine 10 on this host cannot safely inherit TMPDIR during server startup.
     ENV.pop('TMPDIR', None)
     servers = [shutil.which('wineserver'), '/usr/lib/x86_64-linux-gnu/wine/wineserver', '/usr/lib/wine/wineserver']

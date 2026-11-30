@@ -15,6 +15,7 @@
 Cairo :: #import "cairo_raster";
 
 sdl :: #system_library "SDL2";
+CreateRenderer :: (window: *void, index: s32, flags: u32) -> *void #foreign sdl "SDL_CreateRenderer";
 CreateTexture :: (renderer: *void, format: u32, access: s32, width: s32, height: s32) -> *void #foreign sdl "SDL_CreateTexture";
 DestroyTexture :: (texture: *void) #foreign sdl "SDL_DestroyTexture";
 UpdateTexture :: (texture: *void, rect: *void, pixels: *void, pitch: s32) -> s32 #foreign sdl "SDL_UpdateTexture";
@@ -31,10 +32,7 @@ RenderGeometry :: (renderer: *void, texture: *void, vertices: *DesktopGpuVertex,
     indices: *s32, index_count: s32) -> s32 #foreign sdl "SDL_RenderGeometry";
 RenderFlush :: (renderer: *void) -> s32 #foreign sdl "SDL_RenderFlush";
 RenderReadPixels :: (renderer: *void, rect: *void, format: u32, pixels: *void, pitch: s32) -> s32 #foreign sdl "SDL_RenderReadPixels";
-GetEnv :: (name: *u8) -> *u8 #foreign sdl "SDL_getenv";
-CurrentGlContext :: () -> *void #foreign sdl "SDL_GL_GetCurrentContext";
-GlGetString :: #type (name: u32) -> *u8 #c_call;
-GetGlProcAddress :: (name: *u8) -> GlGetString #foreign sdl "SDL_GL_GetProcAddress";
+SdlError :: () -> *u8 #foreign sdl "SDL_GetError";
 RendererInfo :: struct {
     name: *u8
     flags: u32
@@ -44,6 +42,9 @@ RendererInfo :: struct {
     max_height: s32
 }
 GetRendererInfo :: (renderer: *void, info: *RendererInfo) -> s32 #foreign sdl "SDL_GetRendererInfo";
+gpu_libc :: #system_library "c";
+Allocate :: (count: usize, size: usize) -> *void #foreign gpu_libc "calloc";
+Release :: (value: *void) #foreign gpu_libc "free";
 
 DesktopGpuVertex :: struct {
     x: float32
@@ -73,7 +74,7 @@ DesktopGpuBatch :: struct {
 }
 
 // Cached Pango/Cairo text run packed into the GPU atlas.
-DESKTOP_GPU_TEXT_KEY_LIMIT :: 128;
+DESKTOP_GPU_TEXT_KEY_LIMIT :: Cairo.RASTER_GPU_ATLAS_TEXT_BYTES;
 DESKTOP_GPU_TEXT_SLOTS :: 256;
 DesktopGpuTextEntry :: struct {
     hash: u64
@@ -102,9 +103,27 @@ DesktopGpuImageEntry :: struct {
     alpha_mask: bool
     width: s32
     height: s32
+    columns: s32
+    rows: s32
     texture: *void
+    tiles: []*void
     used: u64
 }
+
+GpuTexels :: struct {
+    texture: *void
+    x: s32
+    y: s32
+    width: s32
+    height: s32
+    left: float32
+    top: float32
+    right: float32
+    bottom: float32
+}
+GPU_TEXELS_OPEN :: 1000000000.0;
+
+GpuTileSpan :: struct { start: s32; size: s32; first: s32; end: s32; }
 
 DESKTOP_GPU_FORMAT :: 372645892; // SDL_PIXELFORMAT_ARGB8888
 DESKTOP_GPU_ATLAS_SIDE :: 2048;
@@ -115,9 +134,9 @@ gpu_active: bool;
 gpu_renderer: *void;
 gpu_target: *void;
 gpu_atlas: *void;
-gpu_large_text: *void;
-gpu_large_text_w: s32;
-gpu_large_text_h: s32;
+gpu_stream: *void;
+gpu_stream_w: s32;
+gpu_stream_h: s32;
 gpu_premultiplied: s32;
 gpu_width: s32;
 gpu_height: s32;
@@ -133,29 +152,55 @@ gpu_batches: Vec(DesktopGpuBatch);
 gpu_texts: [DESKTOP_GPU_TEXT_SLOTS]DesktopGpuTextEntry;
 gpu_images: [DESKTOP_GPU_IMAGE_SLOTS]DesktopGpuImageEntry;
 gpu_scratch_pixels: Vec(u32);
+gpu_failure: [512]u8;
+gpu_failure_length: s64;
 
-GpuTextContains :: (text: *u8, part: string) -> bool {
-    if text == null { return false }
+FailureAppend :: (text: string) {
+    for at: cast(s64)0..text.count - 1 {
+        if gpu_failure_length >= 511 { return }
+        gpu_failure[gpu_failure_length] = text[at]
+        gpu_failure_length += 1
+    }
+}
+
+FailureAppendC :: (text: *u8) {
+    if text == null { return }
     at: s64
-    while text[at] != cast(u8)0 {
-        offset: s64
-        while offset < part.count && text[at + offset] == part[offset] { offset += 1 }
-        if offset == part.count { return true }
+    while text[at] != cast(u8)0 && gpu_failure_length < 511 {
+        gpu_failure[gpu_failure_length] = text[at]
+        gpu_failure_length += 1
         at += 1
     }
+}
+
+FailureAppendNumber :: (value: s64) {
+    digits: [20]u8
+    count: s64
+    if value < 0 { FailureAppend("-"); value = -value }
+    while count == 0 || value > 0 {
+        digits[count] = cast(u8)(48 + value % 10)
+        value /= 10
+        count += 1
+    }
+    while count > 0 {
+        count -= 1
+        if gpu_failure_length < 511 { gpu_failure[gpu_failure_length] = digits[count]; gpu_failure_length += 1 }
+    }
+}
+
+GpuFail :: (step: string, sdl_reason: bool) -> bool {
+    if gpu_failure_length != 0 { return false }
+    FailureAppend(step)
+    reason := SdlError()
+    if sdl_reason && reason != null && reason[0] != cast(u8)0 {
+        FailureAppend(": ")
+        FailureAppendC(reason)
+    }
+    if gpu_failure_length == 0 { FailureAppend("draw on the GPU") }
     return false
 }
 
-GpuSoftwareGl :: () -> bool {
-    if CurrentGlContext() == null { return false }
-    name: [16]u8
-    if !CopyCString("glGetString", name[:]) { return false }
-    get := GetGlProcAddress(*name[0])
-    if get == null { return false }
-    driver := get(cast(u32)0x1F01) // GL_RENDERER
-    return GpuTextContains(driver, "llvmpipe") || GpuTextContains(driver, "softpipe") ||
-    GpuTextContains(driver, "Software")
-}
+GpuOk :: () -> bool { return gpu_failure_length == 0 }
 
 Premul :: (color: Color) -> Color {
     if color.a == cast(u8)255 { return color }
@@ -183,7 +228,7 @@ AtlasReset :: () {
 AtlasOpen :: () -> bool {
     gpu_atlas = CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 0,
         DESKTOP_GPU_ATLAS_SIDE, DESKTOP_GPU_ATLAS_SIDE)
-    if gpu_atlas == null { return false }
+    if gpu_atlas == null { return GpuFail("create the GPU glyph atlas", true) }
     unused SetTextureBlend(gpu_atlas, gpu_premultiplied)
     unused SetTextureScale(gpu_atlas, 0)
     white: [DESKTOP_GPU_WHITE_SIDE * DESKTOP_GPU_WHITE_SIDE]u32
@@ -191,6 +236,7 @@ AtlasOpen :: () -> bool {
     area: DesktopGpuRect = .{0, 0, DESKTOP_GPU_WHITE_SIDE, DESKTOP_GPU_WHITE_SIDE}
     if UpdateTexture(gpu_atlas, cast(*void)*area, cast(*void)*white[0],
         DESKTOP_GPU_WHITE_SIDE * 4) != 0 {
+        unused GpuFail("upload the GPU glyph atlas", true)
         DestroyTexture(gpu_atlas); gpu_atlas = null; return false
     }
     AtlasReset()
@@ -240,6 +286,8 @@ PushTriangle :: (texture: *void, smooth: bool, has_clip: bool, clip: DesktopGpuR
         (!has_clip || ClipSame(last.clip, clip)) {
             if VecPush(gpu_vertices, a) && VecPush(gpu_vertices, b) && VecPush(gpu_vertices, c) {
                 last.count += 3
+            } else {
+                unused GpuFail("queue GPU geometry: out of memory", false)
             }
             return
         }
@@ -247,8 +295,9 @@ PushTriangle :: (texture: *void, smooth: bool, has_clip: bool, clip: DesktopGpuR
     first := cast(s32)gpu_vertices.count
     if VecPush(gpu_vertices, a) && VecPush(gpu_vertices, b) && VecPush(gpu_vertices, c) {
         batch: DesktopGpuBatch = .{texture, smooth, has_clip, clip, first, 3}
-        unused VecPush(gpu_batches, batch)
+        if VecPush(gpu_batches, batch) { return }
     }
+    unused GpuFail("queue GPU geometry: out of memory", false)
 }
 
 PushQuad :: (texture: *void, smooth: bool, has_clip: bool, clip: DesktopGpuRect,
@@ -267,6 +316,146 @@ PushSolidQuad :: (x0: float32, y0: float32, x1: float32, y1: float32, c: Color) 
     no_clip: DesktopGpuRect
     w := WhiteUv()
     PushQuad(gpu_atlas, false, false, no_clip, x0, y0, x1, y1, w, w, w, w, c)
+}
+
+TexelUv :: (texels: *GpuTexels, vertex: DesktopGpuVertex) -> DesktopGpuVertex {
+    result := vertex
+    result.u = (vertex.u - cast(float32)texels.x) / cast(float32)texels.width
+    result.v = (vertex.v - cast(float32)texels.y) / cast(float32)texels.height
+    return result
+}
+
+TexelInside :: (vertex: DesktopGpuVertex, across: bool, limit: float32, above: bool) -> bool {
+    value := ifx across then vertex.u else vertex.v
+    return ifx above then value >= limit else value <= limit
+}
+
+TexelMix :: (from: u8, to: u8, share: float32) -> u8 {
+    return cast(u8)(cast(float32)from + (cast(float32)to - cast(float32)from) * share + 0.5)
+}
+
+TexelCross :: (from: DesktopGpuVertex, to: DesktopGpuVertex, across: bool, limit: float32) -> DesktopGpuVertex {
+    start := ifx across then from.u else from.v
+    finish := ifx across then to.u else to.v
+    share := (limit - start) / (finish - start)
+    return DesktopGpuVertex.{
+        from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share,
+        TexelMix(from.r, to.r, share), TexelMix(from.g, to.g, share),
+        TexelMix(from.b, to.b, share), TexelMix(from.a, to.a, share),
+        from.u + (to.u - from.u) * share, from.v + (to.v - from.v) * share}
+}
+
+TexelClipSide :: (input: []DesktopGpuVertex, count: s32, output: []DesktopGpuVertex,
+    across: bool, limit: float32, above: bool) -> s32 {
+    if count == 0 { return 0 }
+    kept: s32 = 0
+    previous := input[count - 1]
+    previous_in := TexelInside(previous, across, limit, above)
+    for at: cast(s32)0..count - 1 {
+        current := input[at]
+        current_in := TexelInside(current, across, limit, above)
+        if current_in != previous_in {
+            output[kept] = TexelCross(previous, current, across, limit)
+            kept += 1
+        }
+        if current_in { output[kept] = current; kept += 1 }
+        previous = current
+        previous_in = current_in
+    }
+    return kept
+}
+
+PushTexelTriangle :: (texels: *GpuTexels, smooth: bool, has_clip: bool, clip: DesktopGpuRect,
+    a: DesktopGpuVertex, b: DesktopGpuVertex, c: DesktopGpuVertex) {
+    low_u := a.u; high_u := a.u; low_v := a.v; high_v := a.v
+    if b.u < low_u { low_u = b.u }
+    if c.u < low_u { low_u = c.u }
+    if b.u > high_u { high_u = b.u }
+    if c.u > high_u { high_u = c.u }
+    if b.v < low_v { low_v = b.v }
+    if c.v < low_v { low_v = c.v }
+    if b.v > high_v { high_v = b.v }
+    if c.v > high_v { high_v = c.v }
+    if high_u <= texels.left || low_u >= texels.right || high_v <= texels.top || low_v >= texels.bottom { return }
+    if low_u >= texels.left && high_u <= texels.right && low_v >= texels.top && high_v <= texels.bottom {
+        PushTriangle(texels.texture, smooth, has_clip, clip,
+            TexelUv(texels, a), TexelUv(texels, b), TexelUv(texels, c))
+        return
+    }
+    first: [8]DesktopGpuVertex
+    second: [8]DesktopGpuVertex
+    first[0] = a; first[1] = b; first[2] = c
+    count := TexelClipSide(first[:], 3, second[:], true, texels.left, true)
+    count = TexelClipSide(second[:], count, first[:], true, texels.right, false)
+    count = TexelClipSide(first[:], count, second[:], false, texels.top, true)
+    count = TexelClipSide(second[:], count, first[:], false, texels.bottom, false)
+    if count < 3 { return }
+    origin := TexelUv(texels, first[0])
+    for at: cast(s32)1..count - 2 {
+        PushTriangle(texels.texture, smooth, has_clip, clip, origin,
+            TexelUv(texels, first[at]), TexelUv(texels, first[at + 1]))
+    }
+}
+
+TexelVertex :: (x: float32, y: float32, c: Color, u: float32, v: float32) -> DesktopGpuVertex {
+    return DesktopGpuVertex.{x, y, c.r, c.g, c.b, c.a, u, v}
+}
+
+TileCount :: (size: s32) -> s32 {
+    if size <= gpu_max_texture { return 1 }
+    step := gpu_max_texture - 2
+    return (size + step - 1) / step
+}
+
+TileAt :: (size: s32, index: s32) -> GpuTileSpan {
+    if size <= gpu_max_texture { return GpuTileSpan.{0, size, 0, size} }
+    step := gpu_max_texture - 2
+    first := index * step
+    end := first + step
+    if end > size { end = size }
+    start := ifx first > 0 then first - 1 else 0
+    stop := ifx end < size then end + 1 else end
+    return GpuTileSpan.{start, stop - start, first, end}
+}
+
+TileTexels :: (texture: *void, width: s32, height: s32, column: s32, row: s32) -> GpuTexels {
+    across := TileAt(width, column)
+    down := TileAt(height, row)
+    texels: GpuTexels = .{texture, across.start, down.start, across.size, down.size,
+        cast(float32)across.first, cast(float32)down.first, cast(float32)across.end, cast(float32)down.end}
+    if column == 0 { texels.left = -GPU_TEXELS_OPEN }
+    if row == 0 { texels.top = -GPU_TEXELS_OPEN }
+    if column == TileCount(width) - 1 { texels.right = GPU_TEXELS_OPEN }
+    if row == TileCount(height) - 1 { texels.bottom = GPU_TEXELS_OPEN }
+    return texels
+}
+
+TileUpload :: (texture: *void, across: GpuTileSpan, down: GpuTileSpan, alpha_mask: bool,
+    data: *u8, stride: s32) -> bool {
+    area: DesktopGpuRect = .{0, 0, across.size, down.size}
+    source := *data[cast(s64)down.start * cast(s64)stride + cast(s64)across.start * 4]
+    if !alpha_mask {
+        if UpdateTexture(texture, cast(*void)*area, cast(*void)source, stride) == 0 { return true }
+        return GpuFail("upload a picture to the GPU", true)
+    }
+    total := cast(s64)across.size * cast(s64)down.size
+    limit := ifx gpu_scratch_pixels.capacity > total then gpu_scratch_pixels.capacity else total
+    if !VecResizeBounded(gpu_scratch_pixels, total, limit) {
+        return GpuFail("convert a tinted picture: out of memory", false)
+    }
+    for y: cast(s32)0..down.size - 1 {
+        row := *source[cast(s64)y * cast(s64)stride]
+        for x: cast(s32)0..across.size - 1 {
+            word := (cast(*u32)(*row[cast(s64)x * 4])).*
+            a := word >> cast(u32)24
+            gpu_scratch_pixels[cast(s64)y * cast(s64)across.size + cast(s64)x] =
+            (a << cast(u32)24) | (a << cast(u32)16) | (a << cast(u32)8) | a
+        }
+    }
+    if UpdateTexture(texture, cast(*void)*area, cast(*void)*gpu_scratch_pixels[0], across.size * 4) == 0 {
+        return true
+    }
+    return GpuFail("upload a tinted picture to the GPU", true)
 }
 
 HashTextKey :: (value: string, font: s32, family: s32, weight: s32,
@@ -297,19 +486,74 @@ TextEntryMatches :: (entry: *DesktopGpuTextEntry, hash: u64, value: string,
     return true
 }
 
+ImageEntryTexture :: (entry: *DesktopGpuImageEntry, column: s32, row: s32) -> *void {
+    if entry.tiles.count == 0 { return entry.texture }
+    return entry.tiles[row * entry.columns + column]
+}
+
 ImageEntryDrop :: (slot: s32) {
-    if gpu_images[slot].texture != null {
-        DestroyTexture(gpu_images[slot].texture)
+    entry := *gpu_images[slot]
+    if entry.tiles.count > 0 {
+        for index: cast(s64)0..entry.tiles.count - 1 {
+            if entry.tiles[index] != null { DestroyTexture(entry.tiles[index]) }
+        }
+        Release(cast(*void)*entry.tiles[0])
+    } else if entry.texture != null {
+        DestroyTexture(entry.texture)
     }
-    gpu_images[slot] = .{}
+    entry.* = .{}
+}
+
+ImageEntryUpload :: (entry: *DesktopGpuImageEntry, data: *u8, stride: s32) -> bool {
+    for row: cast(s32)0..entry.rows - 1 {
+        for column: cast(s32)0..entry.columns - 1 {
+            if !TileUpload(ImageEntryTexture(entry, column, row), TileAt(entry.width, column),
+                TileAt(entry.height, row), entry.alpha_mask, data, stride) { return false }
+        }
+    }
+    return true
+}
+
+ImageEntryCreate :: (slot: s32, data: *u8, stride: s32) -> bool {
+    entry := *gpu_images[slot]
+    entry.columns = TileCount(entry.width)
+    entry.rows = TileCount(entry.height)
+    count := entry.columns * entry.rows
+    if count > 1 {
+        tiles := cast(**void)Allocate(cast(usize)count, size_of(*void))
+        if tiles == null {
+            ImageEntryDrop(slot)
+            return GpuFail("tile a large picture: out of memory", false)
+        }
+        entry.tiles = tiles[0:cast(s64)count]
+    }
+    for row: cast(s32)0..entry.rows - 1 {
+        for column: cast(s32)0..entry.columns - 1 {
+            across := TileAt(entry.width, column)
+            down := TileAt(entry.height, row)
+            texture := CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 0, across.size, down.size)
+            if texture == null {
+                unused GpuFail("create a picture texture", true)
+                ImageEntryDrop(slot)
+                return false
+            }
+            unused SetTextureBlend(texture, gpu_premultiplied)
+            if entry.tiles.count == 0 { entry.texture = texture }
+            else { entry.tiles[row * entry.columns + column] = texture }
+        }
+    }
+    if !ImageEntryUpload(entry, data, stride) { ImageEntryDrop(slot); return false }
+    return true
 }
 
 // Upload a Cairo ARGB32 premultiplied surface (optionally converted to an
 // alpha-only white mask for colored tints) to a cached GPU SDL_Texture.
-UploadImageTexture :: (surface_ptr: *void, texture_id: u32, serial: u64,
-    alpha_mask: bool, width: s32, height: s32, data: *u8, stride: s32) -> *void {
-    if !gpu_active || data == null || width <= 0 || height <= 0 { return null }
-    if width > gpu_max_texture || height > gpu_max_texture { return null }
+ImageEntryFor :: (surface_ptr: *void, texture_id: u32, serial: u64,
+    alpha_mask: bool, width: s32, height: s32, data: *u8, stride: s32) -> *DesktopGpuImageEntry {
+    if !gpu_active || data == null || width <= 0 || height <= 0 {
+        unused GpuFail("draw a picture without pixels", false)
+        return null
+    }
     gpu_clock += 1
     // Cache lookup (for non-zero serial or managed texture_id).
     cacheable := serial != cast(u64)0 || texture_id != cast(u32)0
@@ -318,7 +562,7 @@ UploadImageTexture :: (surface_ptr: *void, texture_id: u32, serial: u64,
     empty: s32 = -1
     for i: cast(s32)0..DESKTOP_GPU_IMAGE_SLOTS - 1 {
         item := *gpu_images[i]
-        if item.texture == null {
+        if item.columns == 0 {
             if empty < 0 { empty = i }
             continue
         }
@@ -328,17 +572,14 @@ UploadImageTexture :: (surface_ptr: *void, texture_id: u32, serial: u64,
             (texture_id == cast(u32)0 && item.surface == surface_ptr)) {
             if item.serial == serial && item.width == width && item.height == height {
                 item.used = gpu_clock
-                return item.texture
+                return item
             }
             // Same slot updated with a new revision: flush before replacing its texture.
             DesktopGpuFlush()
             if item.width == width && item.height == height {
-                if !alpha_mask {
-                    if UpdateTexture(item.texture, null, cast(*void)data, stride) == 0 {
-                        item.serial = serial; item.used = gpu_clock
-                        return item.texture
-                    }
-                }
+                if !ImageEntryUpload(item, data, stride) { return null }
+                item.serial = serial; item.used = gpu_clock
+                return item
             }
             ImageEntryDrop(i)
             empty = i
@@ -346,66 +587,98 @@ UploadImageTexture :: (surface_ptr: *void, texture_id: u32, serial: u64,
         }
     }
     slot := ifx empty >= 0 then empty else oldest
-    if gpu_images[slot].texture != null {
+    if gpu_images[slot].columns != 0 {
         DesktopGpuFlush()
         ImageEntryDrop(slot)
     }
-    tex := CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 0, width, height)
-    if tex == null { return null }
-    unused SetTextureBlend(tex, gpu_premultiplied)
-    ok: s32
-    if !alpha_mask {
-        ok = UpdateTexture(tex, null, cast(*void)data, stride)
-    } else {
-        total := cast(s64)width * cast(s64)height
-        limit := ifx gpu_scratch_pixels.capacity > total then gpu_scratch_pixels.capacity else total
-        if !VecResizeBounded(gpu_scratch_pixels, total, limit) { DestroyTexture(tex); return null }
-        for y: cast(s32)0..height - 1 {
-            row := *data[cast(s64)y * cast(s64)stride]
-            for x: cast(s32)0..width - 1 {
-                word := (cast(*u32)(*row[cast(s64)x * 4])).*
-                a := word >> cast(u32)24
-                gpu_scratch_pixels[cast(s64)y * cast(s64)width + cast(s64)x] =
-                (a << cast(u32)24) | (a << cast(u32)16) | (a << cast(u32)8) | a
-            }
+    entry := *gpu_images[slot]
+    entry.* = DesktopGpuImageEntry.{
+        .surface = surface_ptr, .texture_id = texture_id, .serial = serial,
+        .alpha_mask = alpha_mask, .width = width, .height = height, .used = gpu_clock
+    }
+    if !ImageEntryCreate(slot, data, stride) { return null }
+    return entry
+}
+
+PushImageTriangle :: (entry: *DesktopGpuImageEntry, smooth: bool, has_clip: bool, clip: DesktopGpuRect,
+    a: DesktopGpuVertex, b: DesktopGpuVertex, c: DesktopGpuVertex) {
+    for row: cast(s32)0..entry.rows - 1 {
+        for column: cast(s32)0..entry.columns - 1 {
+            texels := TileTexels(ImageEntryTexture(entry, column, row), entry.width, entry.height, column, row)
+            PushTexelTriangle(*texels, smooth, has_clip, clip, a, b, c)
         }
-        ok = UpdateTexture(tex, null, cast(*void)*gpu_scratch_pixels[0], width * 4)
     }
-    if ok != 0 { DestroyTexture(tex); return null }
-    gpu_images[slot] = DesktopGpuImageEntry.{
-        surface_ptr, texture_id, serial, alpha_mask, width, height, tex, gpu_clock
+}
+
+StreamTexels :: (data: *u8, stride: s32, width: s32, height: s32, left: s32, top: s32,
+    column: s32, row: s32, texels: *GpuTexels) -> bool {
+    across := TileAt(width, column)
+    down := TileAt(height, row)
+    if gpu_stream == null || gpu_stream_w < across.size || gpu_stream_h < down.size {
+        DesktopGpuFlush()
+        if gpu_stream != null { DestroyTexture(gpu_stream); gpu_stream = null }
+        next_w := ifx across.size > gpu_stream_w then across.size else gpu_stream_w
+        next_h := ifx down.size > gpu_stream_h then down.size else gpu_stream_h
+        gpu_stream = CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 0, next_w, next_h)
+        if gpu_stream == null {
+            gpu_stream_w = 0; gpu_stream_h = 0
+            return GpuFail("create the GPU pixel texture", true)
+        }
+        unused SetTextureBlend(gpu_stream, gpu_premultiplied)
+        gpu_stream_w = next_w; gpu_stream_h = next_h
     }
-    return tex
+    if !TileUpload(gpu_stream, across, down, false, data, stride) { return false }
+    texels.* = GpuTexels.{gpu_stream, left + across.start, top + down.start, gpu_stream_w, gpu_stream_h,
+        cast(float32)(left + across.first), cast(float32)(top + down.first),
+        cast(float32)(left + across.end), cast(float32)(top + down.end)}
+    return true
 }
 
 #scope_export
 DesktopGpuActive :: () -> bool { return gpu_active }
 DesktopGpuTarget :: () -> *void { return gpu_target }
 
+DesktopGpuFailure :: () -> string { return TextView(gpu_failure[:gpu_failure_length]) }
+
+DesktopGpuCreateRenderer :: (window: *void) -> *void {
+    if window == null { return null }
+    return CreateRenderer(window, -1, cast(u32)10)
+}
+
 DesktopGpuOpen :: (renderer: *void, width: s32, height: s32) -> bool {
     if gpu_active { DesktopGpuClose() }
-    if renderer == null || width <= 0 || height <= 0 { return false }
-    key: [32]u8
-    disabled := false
-    forced := false
-    if CopyCString("KRYON_PIXMAP_GPU", key[:]) {
-        choice := GetEnv(*key[0])
-        disabled = choice != null && choice[0] == cast(u8)48
-        forced = choice != null && choice[0] == cast(u8)49
-    }
+    gpu_failure_length = 0
+    if renderer == null || width <= 0 || height <= 0 { return GpuFail("open the GPU renderer", false) }
     info: RendererInfo
-    if disabled || GetRendererInfo(renderer, *info) != 0 { return false }
-    if (info.flags & cast(u32)8) == cast(u32)0 { return false } // SDL_RENDERER_TARGETTEXTURE
-    if !forced && ((info.flags & cast(u32)2) == cast(u32)0 || GpuSoftwareGl()) { return false }
-    if (info.max_width > 0 && info.max_width < DESKTOP_GPU_ATLAS_SIDE) ||
-    (info.max_height > 0 && info.max_height < DESKTOP_GPU_ATLAS_SIDE) { return false }
+    if GetRendererInfo(renderer, *info) != 0 { return GpuFail("read the SDL renderer's capabilities", true) }
+    if (info.flags & cast(u32)2) == cast(u32)0 || (info.flags & cast(u32)8) == cast(u32)0 {
+        FailureAppend("draw with the SDL renderer \"")
+        FailureAppendC(info.name)
+        FailureAppend("\": Kryon needs a hardware-accelerated renderer with render-target textures")
+        return false
+    }
+    limit := info.max_width
+    if limit <= 0 || (info.max_height > 0 && info.max_height < limit) { limit = info.max_height }
+    if limit <= 0 { limit = 2147483647 }
+    needed := DESKTOP_GPU_ATLAS_SIDE
+    if width > needed { needed = width }
+    if height > needed { needed = height }
+    if limit < needed {
+        FailureAppend("draw with the SDL renderer \"")
+        FailureAppendC(info.name)
+        FailureAppend("\": its largest texture side is ")
+        FailureAppendNumber(cast(s64)limit)
+        FailureAppend(" pixels; the window needs ")
+        FailureAppendNumber(cast(s64)needed)
+        return false
+    }
     gpu_renderer = renderer
     gpu_premultiplied = ComposeBlend(2, 6, 1, 2, 6, 1)
-    gpu_max_texture = ifx info.max_width < info.max_height then info.max_width else info.max_height
-    if gpu_max_texture <= 0 { gpu_max_texture = 4096 }
+    gpu_max_texture = limit
     if !AtlasOpen() { gpu_renderer = null; return false }
     gpu_target = CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 2, width, height)
     if gpu_target == null {
+        unused GpuFail("create the GPU frame target", true)
         DestroyTexture(gpu_atlas); gpu_atlas = null; gpu_renderer = null; return false
     }
     gpu_width = width; gpu_height = height
@@ -420,8 +693,11 @@ DesktopGpuResize :: (width: s32, height: s32) -> bool {
     if !gpu_active || width <= 0 || height <= 0 { return false }
     if width == gpu_width && height == gpu_height && gpu_target != null { return true }
     DesktopGpuFlush()
+    if width > gpu_max_texture || height > gpu_max_texture {
+        return GpuFail("resize the GPU frame target past the renderer's largest texture", false)
+    }
     next := CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 2, width, height)
-    if next == null { return false }
+    if next == null { return GpuFail("resize the GPU frame target", true) }
     if gpu_target != null { DestroyTexture(gpu_target) }
     gpu_target = next
     gpu_width = width; gpu_height = height
@@ -429,26 +705,28 @@ DesktopGpuResize :: (width: s32, height: s32) -> bool {
     return true
 }
 
-DesktopGpuReset :: (device_lost: bool) {
-    if !gpu_active { return }
+DesktopGpuReset :: (device_lost: bool) -> bool {
+    if !gpu_active { return false }
     VecClear(gpu_vertices); VecClear(gpu_batches)
     if device_lost {
         for i: cast(s32)0..DESKTOP_GPU_IMAGE_SLOTS - 1 { ImageEntryDrop(i) }
-        if gpu_large_text != null { DestroyTexture(gpu_large_text); gpu_large_text = null; gpu_large_text_w = 0; gpu_large_text_h = 0 }
+        if gpu_stream != null { DestroyTexture(gpu_stream); gpu_stream = null }
+        gpu_stream_w = 0; gpu_stream_h = 0
         if gpu_atlas != null { DestroyTexture(gpu_atlas); gpu_atlas = null }
-        if !AtlasOpen() { DesktopGpuClose(); return }
+        if !AtlasOpen() { return false }
         if gpu_target != null { DestroyTexture(gpu_target); gpu_target = null }
         gpu_target = CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 2, gpu_width, gpu_height)
-        if gpu_target == null { DesktopGpuClose(); return }
+        if gpu_target == null { return GpuFail("create the GPU frame target after a device reset", true) }
     }
     gpu_clear_pending = true
+    return GpuOk()
 }
 
 DesktopGpuClose :: () {
     VecClear(gpu_vertices); VecClear(gpu_batches)
     for i: cast(s32)0..DESKTOP_GPU_IMAGE_SLOTS - 1 { ImageEntryDrop(i) }
-    if gpu_large_text != null { DestroyTexture(gpu_large_text); gpu_large_text = null }
-    gpu_large_text_w = 0; gpu_large_text_h = 0
+    if gpu_stream != null { DestroyTexture(gpu_stream); gpu_stream = null }
+    gpu_stream_w = 0; gpu_stream_h = 0
     if gpu_atlas != null { DestroyTexture(gpu_atlas); gpu_atlas = null }
     if gpu_target != null { DestroyTexture(gpu_target); gpu_target = null }
     VecFree(gpu_vertices); VecFree(gpu_batches); VecFree(gpu_scratch_pixels)
@@ -473,15 +751,19 @@ DesktopGpuClear :: (color: Color) {
 }
 
 DesktopGpuFlush :: () {
-    if !gpu_active || gpu_renderer == null || gpu_target == null { return }
+    if !gpu_active || gpu_renderer == null { return }
     if !gpu_clear_pending && gpu_batches.count == 0 { return }
-    if SetRenderTarget(gpu_renderer, gpu_target) != 0 { return }
+    if gpu_target == null || SetRenderTarget(gpu_renderer, gpu_target) != 0 {
+        unused GpuFail("draw into the GPU frame target", true)
+        VecClear(gpu_vertices); VecClear(gpu_batches)
+        return
+    }
     if gpu_clear_pending {
         unused RenderSetClipRect(gpu_renderer, null)
         unused SetRenderDrawBlend(gpu_renderer, 0)
         p := Premul(gpu_clear_color)
         unused SetRenderDrawColor(gpu_renderer, p.r, p.g, p.b, p.a)
-        unused RenderClear(gpu_renderer)
+        if RenderClear(gpu_renderer) != 0 { unused GpuFail("clear the GPU frame target", true) }
         gpu_clear_pending = false
     }
     clip_active := false
@@ -499,8 +781,10 @@ DesktopGpuFlush :: () {
             unused RenderFlush(gpu_renderer)
             unused SetTextureScale(batch.texture, ifx batch.smooth then 1 else 0)
         }
-        unused RenderGeometry(gpu_renderer, batch.texture, *gpu_vertices[batch.first],
-            batch.count, null, 0)
+        if RenderGeometry(gpu_renderer, batch.texture, *gpu_vertices[batch.first],
+            batch.count, null, 0) != 0 {
+            unused GpuFail("draw GPU geometry", true)
+        }
     }
     if clip_active { unused RenderSetClipRect(gpu_renderer, null) }
     unused SetRenderTarget(gpu_renderer, null)
@@ -512,9 +796,11 @@ DesktopGpuReadback :: (pixels: *u8, stride: s32) -> bool {
         return false
     }
     DesktopGpuFlush()
-    if SetRenderTarget(gpu_renderer, gpu_target) != 0 { return false }
+    if !GpuOk() { return false }
+    if SetRenderTarget(gpu_renderer, gpu_target) != 0 { return GpuFail("read the GPU frame target", true) }
     ok := RenderReadPixels(gpu_renderer, null, cast(u32)DESKTOP_GPU_FORMAT,
         cast(*void)pixels, stride) == 0
+    if !ok { unused GpuFail("read back the GPU frame", true) }
     unused SetRenderTarget(gpu_renderer, null)
     return ok
 }
@@ -727,6 +1013,11 @@ DesktopGpuDrawTriangles :: (points: []Vector2, color: Color,
     }
 }
 
+AtlasTexels :: (x: s32, y: s32) -> GpuTexels {
+    return GpuTexels.{gpu_atlas, -x, -y, DESKTOP_GPU_ATLAS_SIDE, DESKTOP_GPU_ATLAS_SIDE,
+        -GPU_TEXELS_OPEN, -GPU_TEXELS_OPEN, GPU_TEXELS_OPEN, GPU_TEXELS_OPEN}
+}
+
 // Looks up a cached shaped text run in the GPU atlas. Returns true on hit
 // (zero Cairo calls needed) and draws it immediately on the GPU.
 DesktopGpuTextCached :: (args: *Cairo.RasterGpuTextArgs) -> bool {
@@ -741,9 +1032,8 @@ DesktopGpuTextCached :: (args: *Cairo.RasterGpuTextArgs) -> bool {
             args.weight, args.slant, args.spacing, scale_milli) {
             gpu_clock += 1
             entry.used = gpu_clock
-            DesktopGpuEmitTextQuad(gpu_atlas, entry.atlas_x, entry.atlas_y,
-                entry.width, entry.height, DESKTOP_GPU_ATLAS_SIDE, DESKTOP_GPU_ATLAS_SIDE,
-                entry.is_color, args)
+            texels := AtlasTexels(entry.atlas_x, entry.atlas_y)
+            DesktopGpuEmitText(*texels, entry.width, entry.height, entry.is_color, args)
             return true
         }
     }
@@ -753,58 +1043,79 @@ DesktopGpuTextCached :: (args: *Cairo.RasterGpuTextArgs) -> bool {
 // Uploads a newly rasterized Pango/Cairo text bitmap (premultiplied ARGB8888,
 // white ink unless color emoji) to the GPU atlas (or reusable large-text GPU
 // texture) and emits its GPU quad.
-DesktopGpuTextUploadAndDraw :: (args: *Cairo.RasterGpuTextArgs, bmp_w: s32, bmp_h: s32,
-    data: *u8, stride: s32, is_color: bool) -> bool {
-    if !gpu_active || args == null || data == null || bmp_w <= 0 || bmp_h <= 0 { return false }
-    if args.value.count <= DESKTOP_GPU_TEXT_KEY_LIMIT && bmp_w <= 512 && bmp_h <= 128 {
+DesktopGpuTextUploadAndDraw :: (args: *Cairo.RasterGpuTextArgs, pixels: *Cairo.RasterGpuTextPixels) -> bool {
+    if !gpu_active || args == null || pixels == null || pixels.data == null ||
+    pixels.width <= 0 || pixels.height <= 0 { return GpuFail("draw text without its pixels", false) }
+    if pixels.cache && args.value.count <= DESKTOP_GPU_TEXT_KEY_LIMIT {
         ax: s32; ay: s32
-        if AtlasReserve(bmp_w, bmp_h, *ax, *ay) {
-            area: DesktopGpuRect = .{ax, ay, bmp_w, bmp_h}
-            if UpdateTexture(gpu_atlas, cast(*void)*area, cast(*void)data, stride) == 0 {
-                scale_milli := cast(s32)(args.scale * 1000.0 + 0.5)
-                hash := HashTextKey(args.value, args.font, args.family, args.weight,
-                    args.slant, args.spacing, scale_milli)
-                gpu_clock += 1
-                slot: s32 = 0
-                oldest: u64 = gpu_clock
-                for i: cast(s32)0..DESKTOP_GPU_TEXT_SLOTS - 1 {
-                    if gpu_texts[i].width <= 0 { slot = i; break }
-                    if gpu_texts[i].used < oldest { oldest = gpu_texts[i].used; slot = i }
-                }
-                entry := *gpu_texts[slot]
-                entry.* = .{}
-                entry.hash = hash
-                entry.font = args.font; entry.family = args.family; entry.weight = args.weight
-                entry.slant = args.slant; entry.spacing = args.spacing; entry.scale_milli = scale_milli
-                entry.length = cast(s32)args.value.count
-                for b: cast(s32)0..entry.length - 1 { entry.bytes[b] = args.value[b] }
-                entry.atlas_x = ax; entry.atlas_y = ay
-                entry.width = bmp_w; entry.height = bmp_h
-                entry.is_color = is_color; entry.used = gpu_clock
-                DesktopGpuEmitTextQuad(gpu_atlas, ax, ay, bmp_w, bmp_h,
-                    DESKTOP_GPU_ATLAS_SIDE, DESKTOP_GPU_ATLAS_SIDE, is_color, args)
-                return true
-            }
+        if !AtlasReserve(pixels.width, pixels.height, *ax, *ay) {
+            return GpuFail("reserve glyph atlas space", false)
+        }
+        area: DesktopGpuRect = .{ax, ay, pixels.width, pixels.height}
+        if UpdateTexture(gpu_atlas, cast(*void)*area, cast(*void)pixels.data, pixels.stride) != 0 {
+            return GpuFail("upload text to the GPU glyph atlas", true)
+        }
+        scale_milli := cast(s32)(args.scale * 1000.0 + 0.5)
+        hash := HashTextKey(args.value, args.font, args.family, args.weight,
+            args.slant, args.spacing, scale_milli)
+        gpu_clock += 1
+        slot: s32 = 0
+        oldest: u64 = gpu_clock
+        for i: cast(s32)0..DESKTOP_GPU_TEXT_SLOTS - 1 {
+            if gpu_texts[i].width <= 0 { slot = i; break }
+            if gpu_texts[i].used < oldest { oldest = gpu_texts[i].used; slot = i }
+        }
+        entry := *gpu_texts[slot]
+        entry.* = .{}
+        entry.hash = hash
+        entry.font = args.font; entry.family = args.family; entry.weight = args.weight
+        entry.slant = args.slant; entry.spacing = args.spacing; entry.scale_milli = scale_milli
+        entry.length = cast(s32)args.value.count
+        for b: cast(s32)0..entry.length - 1 { entry.bytes[b] = args.value[b] }
+        entry.atlas_x = ax; entry.atlas_y = ay
+        entry.width = pixels.width; entry.height = pixels.height
+        entry.is_color = pixels.is_color; entry.used = gpu_clock
+        texels := AtlasTexels(ax, ay)
+        DesktopGpuEmitText(*texels, pixels.width, pixels.height, pixels.is_color, args)
+        return GpuOk()
+    }
+    DesktopGpuFlush()
+    for row: cast(s32)0..TileCount(pixels.height) - 1 {
+        for column: cast(s32)0..TileCount(pixels.width) - 1 {
+            texels: GpuTexels
+            if !StreamTexels(pixels.data, pixels.stride, pixels.width, pixels.height,
+                pixels.left, pixels.top, column, row, *texels) { return false }
+            DesktopGpuEmitText(*texels, pixels.run_width, pixels.run_height, pixels.is_color, args)
+            DesktopGpuFlush()
         }
     }
-    // Oversized text run: upload into reusable dedicated GPU texture and flush after draw.
-    if bmp_w > gpu_max_texture || bmp_h > gpu_max_texture { return false }
-    DesktopGpuFlush()
-    if gpu_large_text == null || gpu_large_text_w < bmp_w || gpu_large_text_h < bmp_h {
-        if gpu_large_text != null { DestroyTexture(gpu_large_text); gpu_large_text = null }
-        nw := ifx bmp_w > gpu_large_text_w then bmp_w else gpu_large_text_w
-        nh := ifx bmp_h > gpu_large_text_h then bmp_h else gpu_large_text_h
-        gpu_large_text = CreateTexture(gpu_renderer, cast(u32)DESKTOP_GPU_FORMAT, 0, nw, nh)
-        if gpu_large_text == null { gpu_large_text_w = 0; gpu_large_text_h = 0; return false }
-        unused SetTextureBlend(gpu_large_text, gpu_premultiplied)
-        gpu_large_text_w = nw; gpu_large_text_h = nh
+    return GpuOk()
+}
+
+DesktopGpuDrawPixels :: (data: *u8, stride: s32, width: s32, height: s32, x: s32, y: s32) -> bool {
+    if !gpu_active || data == null || width <= 0 || height <= 0 {
+        return GpuFail("draw pixels without data", false)
     }
-    area: DesktopGpuRect = .{0, 0, bmp_w, bmp_h}
-    if UpdateTexture(gpu_large_text, cast(*void)*area, cast(*void)data, stride) != 0 { return false }
-    DesktopGpuEmitTextQuad(gpu_large_text, 0, 0, bmp_w, bmp_h,
-        gpu_large_text_w, gpu_large_text_h, is_color, args)
+    no_clip: DesktopGpuRect
+    white := Color.{255, 255, 255, 255}
+    x0 := cast(float32)x; y0 := cast(float32)y
+    x1 := x0 + cast(float32)width; y1 := y0 + cast(float32)height
+    u1 := cast(float32)width; v1 := cast(float32)height
+    a := TexelVertex(x0, y0, white, 0.0, 0.0)
+    b := TexelVertex(x1, y0, white, u1, 0.0)
+    c := TexelVertex(x1, y1, white, u1, v1)
+    d := TexelVertex(x0, y1, white, 0.0, v1)
     DesktopGpuFlush()
-    return true
+    for row: cast(s32)0..TileCount(height) - 1 {
+        for column: cast(s32)0..TileCount(width) - 1 {
+            texels: GpuTexels
+            if !StreamTexels(data, stride, width, height, 0, 0, column, row, *texels) { return false }
+            PushTexelTriangle(*texels, false, false, no_clip, a, b, c)
+            PushTexelTriangle(*texels, false, false, no_clip, a, c, d)
+            DesktopGpuFlush()
+        }
+    }
+    return GpuOk()
 }
 
 GpuFloor :: (value: float64) -> s32 {
@@ -817,20 +1128,16 @@ GpuCeil :: (value: float64) -> s32 {
     return ifx value > cast(float64)n then n + 1 else n
 }
 
-DesktopGpuEmitTextQuad :: (tex: *void, tx: s32, ty: s32, tw: s32, th: s32,
-    tex_w: s32, tex_h: s32, is_color: bool, args: *Cairo.RasterGpuTextArgs) {
+DesktopGpuEmitText :: (texels: *GpuTexels, run_w: s32, run_h: s32, is_color: bool,
+    args: *Cairo.RasterGpuTextArgs) {
     color := args.color
     if color.a == cast(u8)0 { return }
     scale := args.scale; offset_x := args.offset_x; offset_y := args.offset_y
     vc := ifx is_color then Color.{color.a, color.a, color.a, color.a} else Premul(color)
-    u0 := cast(float32)tx / cast(float32)tex_w
-    v0 := cast(float32)ty / cast(float32)tex_h
-    u1 := cast(float32)(tx + tw) / cast(float32)tex_w
-    v1 := cast(float32)(ty + th) / cast(float32)tex_h
+    tw := cast(float32)run_w
+    th := cast(float32)run_h
     dx := cast(float32)(cast(float64)args.x * scale + offset_x)
     dy := cast(float32)(cast(float64)args.y * scale + offset_y)
-    dw := cast(float32)tw
-    dh := cast(float32)th
     if !args.rotated {
         gpu_clip: DesktopGpuRect
         use_clip := false
@@ -844,14 +1151,19 @@ DesktopGpuEmitTextQuad :: (tex: *void, tx: s32, ty: s32, tw: s32, th: s32,
             gpu_clip = DesktopGpuRect.{cx0, cy0, cx1 - cx0, cy1 - cy0}
             use_clip = true
         }
-        PushQuad(tex, false, use_clip, gpu_clip, dx, dy, dx + dw, dy + dh, u0, v0, u1, v1, vc)
+        a := TexelVertex(dx, dy, vc, 0.0, 0.0)
+        b := TexelVertex(dx + tw, dy, vc, tw, 0.0)
+        d := TexelVertex(dx + tw, dy + th, vc, tw, th)
+        e := TexelVertex(dx, dy + th, vc, 0.0, th)
+        PushTexelTriangle(texels, false, use_clip, gpu_clip, a, b, d)
+        PushTexelTriangle(texels, false, use_clip, gpu_clip, a, d, e)
         return
     }
     // Rotated text: clip in local coordinates first, then rotate corners around origin.
     lx0 := cast(float32)args.x; ly0 := cast(float32)args.y
-    lx1 := lx0 + cast(float32)(cast(float64)tw / scale)
-    ly1 := ly0 + cast(float32)(cast(float64)th / scale)
-    lu0 := u0; lv0 := v0; lu1 := u1; lv1 := v1
+    lx1 := lx0 + cast(float32)(cast(float64)run_w / scale)
+    ly1 := ly0 + cast(float32)(cast(float64)run_h / scale)
+    lu0: float32 = 0.0; lv0: float32 = 0.0; lu1 := tw; lv1 := th
     if args.has_clip {
         clip := args.clip
         rw := lx1 - lx0; rh := ly1 - ly0
@@ -862,10 +1174,10 @@ DesktopGpuEmitTextQuad :: (tex: *void, tx: s32, ty: s32, tw: s32, th: s32,
         nx1 := ifx lx1 < cx1 then lx1 else cx1
         ny1 := ifx ly1 < cy1 then ly1 else cy1
         if nx1 <= nx0 || ny1 <= ny0 { return }
-        lu0 = u0 + (nx0 - lx0) / rw * (u1 - u0)
-        lv0 = v0 + (ny0 - ly0) / rh * (v1 - v0)
-        lu1 = u0 + (nx1 - lx0) / rw * (u1 - u0)
-        lv1 = v0 + (ny1 - ly0) / rh * (v1 - v0)
+        lu0 = (nx0 - lx0) / rw * tw
+        lv0 = (ny0 - ly0) / rh * th
+        lu1 = (nx1 - lx0) / rw * tw
+        lv1 = (ny1 - ly0) / rh * th
         lx0 = nx0; ly0 = ny0; lx1 = nx1; ly1 = ny1
     }
     rad := cast(float64)args.rotation * 0.017453292519943295
@@ -880,11 +1192,8 @@ DesktopGpuEmitTextQuad :: (tex: *void, tx: s32, ty: s32, tw: s32, th: s32,
         rx := xs[k] - ox; ry := ys[k] - oy
         wx := ox + rx * co - ry * si
         wy := oy + rx * si + ry * co
-        verts[k] = DesktopGpuVertex.{
-            cast(float32)(wx * scale + offset_x),
-            cast(float32)(wy * scale + offset_y),
-            vc.r, vc.g, vc.b, vc.a, us[k], vs[k]
-        }
+        verts[k] = TexelVertex(cast(float32)(wx * scale + offset_x),
+            cast(float32)(wy * scale + offset_y), vc, us[k], vs[k])
     }
     gpu_clip: DesktopGpuRect
     use_clip := false
@@ -898,8 +1207,8 @@ DesktopGpuEmitTextQuad :: (tex: *void, tx: s32, ty: s32, tw: s32, th: s32,
         gpu_clip = DesktopGpuRect.{cx0, cy0, cx1 - cx0, cy1 - cy0}
         use_clip = true
     }
-    PushTriangle(tex, true, use_clip, gpu_clip, verts[0], verts[1], verts[2])
-    PushTriangle(tex, true, use_clip, gpu_clip, verts[0], verts[2], verts[3])
+    PushTexelTriangle(texels, true, use_clip, gpu_clip, verts[0], verts[1], verts[2])
+    PushTexelTriangle(texels, true, use_clip, gpu_clip, verts[0], verts[2], verts[3])
 }
 
 DesktopGpuDrawImage :: (args: *Cairo.RasterGpuImageArgs) -> bool {
@@ -909,21 +1218,21 @@ DesktopGpuDrawImage :: (args: *Cairo.RasterGpuImageArgs) -> bool {
     source := args.source; dest := args.dest; clip := args.clip
     scale := args.scale; offset_x := args.offset_x; offset_y := args.offset_y
     alpha_mask := !(tint.r == cast(u8)255 && tint.g == cast(u8)255 && tint.b == cast(u8)255)
-    tex := UploadImageTexture(args.surface_ptr, args.texture_id, args.serial,
+    entry := ImageEntryFor(args.surface_ptr, args.texture_id, args.serial,
         alpha_mask, img_w, img_h, args.data, args.stride)
-    if tex == null { return false }
+    if entry == null { return false }
     vc := ifx alpha_mask then Premul(tint) else Color.{tint.a, tint.a, tint.a, tint.a}
-    u0 := source.x / cast(float32)img_w
-    v0 := source.y / cast(float32)img_h
-    u1 := (source.x + source.width) / cast(float32)img_w
-    v1 := (source.y + source.height) / cast(float32)img_h
+    u0 := source.x
+    v0 := source.y
+    u1 := source.x + source.width
+    v1 := source.y + source.height
     if source.width < 0.0 {
-        u0 = (source.x - source.width) / cast(float32)img_w
-        u1 = source.x / cast(float32)img_w
+        u0 = source.x - source.width
+        u1 = source.x
     }
     if source.height < 0.0 {
-        v0 = (source.y - source.height) / cast(float32)img_h
-        v1 = source.y / cast(float32)img_h
+        v0 = source.y - source.height
+        v1 = source.y
     }
     cx0 := GpuFloor(cast(float64)clip.x * scale + offset_x)
     cy0 := GpuFloor(cast(float64)clip.y * scale + offset_y)
@@ -936,30 +1245,26 @@ DesktopGpuDrawImage :: (args: *Cairo.RasterGpuImageArgs) -> bool {
         // Polygon-clipped image: GPU triangle fan in destination space.
         px0 := dest.x + polygon[0].x * dest.width
         py0 := dest.y + polygon[0].y * dest.height
-        pu0 := u0 + polygon[0].x * (u1 - u0)
-        pv0 := v0 + polygon[0].y * (v1 - v0)
-        v_first := DesktopGpuVertex.{
+        v_first := TexelVertex(
             cast(float32)(cast(float64)px0 * scale + offset_x),
             cast(float32)(cast(float64)py0 * scale + offset_y),
-            vc.r, vc.g, vc.b, vc.a, pu0, pv0}
+            vc, u0 + polygon[0].x * (u1 - u0), v0 + polygon[0].y * (v1 - v0))
         for i: cast(s64)1..polygon.count - 2 {
             a_x := dest.x + polygon[i].x * dest.width
             a_y := dest.y + polygon[i].y * dest.height
             b_x := dest.x + polygon[i + 1].x * dest.width
             b_y := dest.y + polygon[i + 1].y * dest.height
-            va := DesktopGpuVertex.{
+            va := TexelVertex(
                 cast(float32)(cast(float64)a_x * scale + offset_x),
                 cast(float32)(cast(float64)a_y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a,
-                u0 + polygon[i].x * (u1 - u0), v0 + polygon[i].y * (v1 - v0)}
-            vb := DesktopGpuVertex.{
+                vc, u0 + polygon[i].x * (u1 - u0), v0 + polygon[i].y * (v1 - v0))
+            vb := TexelVertex(
                 cast(float32)(cast(float64)b_x * scale + offset_x),
                 cast(float32)(cast(float64)b_y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a,
-                u0 + polygon[i + 1].x * (u1 - u0), v0 + polygon[i + 1].y * (v1 - v0)}
-            PushTriangle(tex, args.smooth, true, gpu_clip, v_first, va, vb)
+                vc, u0 + polygon[i + 1].x * (u1 - u0), v0 + polygon[i + 1].y * (v1 - v0))
+            PushImageTriangle(entry, args.smooth, true, gpu_clip, v_first, va, vb)
         }
-        return true
+        return GpuOk()
     }
     rad := cast(float64)args.rotation * 0.017453292519943295
     co := Cos(rad); si := Sin(rad)
@@ -973,14 +1278,14 @@ DesktopGpuDrawImage :: (args: *Cairo.RasterGpuImageArgs) -> bool {
     for k: cast(s32)0..3 {
         wx := cast(float64)dest.x + lxs[k] * co - lys[k] * si
         wy := cast(float64)dest.y + lxs[k] * si + lys[k] * co
-        verts[k] = DesktopGpuVertex.{
+        verts[k] = TexelVertex(
             cast(float32)(wx * scale + offset_x),
             cast(float32)(wy * scale + offset_y),
-            vc.r, vc.g, vc.b, vc.a, us[k], vs[k]}
+            vc, us[k], vs[k])
     }
-    PushTriangle(tex, args.smooth, true, gpu_clip, verts[0], verts[1], verts[2])
-    PushTriangle(tex, args.smooth, true, gpu_clip, verts[0], verts[2], verts[3])
-    return true
+    PushImageTriangle(entry, args.smooth, true, gpu_clip, verts[0], verts[1], verts[2])
+    PushImageTriangle(entry, args.smooth, true, gpu_clip, verts[0], verts[2], verts[3])
+    return GpuOk()
 }
 
 DesktopGpuDrawImageMesh :: (args: *Cairo.RasterGpuMeshArgs) -> bool {
@@ -991,9 +1296,9 @@ DesktopGpuDrawImageMesh :: (args: *Cairo.RasterGpuMeshArgs) -> bool {
     columns := args.columns; rows := args.rows
     scale := args.scale; offset_x := args.offset_x; offset_y := args.offset_y
     alpha_mask := !(tint.r == cast(u8)255 && tint.g == cast(u8)255 && tint.b == cast(u8)255)
-    tex := UploadImageTexture(args.surface_ptr, args.texture_id, args.serial,
+    entry := ImageEntryFor(args.surface_ptr, args.texture_id, args.serial,
         alpha_mask, img_w, img_h, args.data, args.stride)
-    if tex == null { return false }
+    if entry == null { return false }
     vc := ifx alpha_mask then Premul(tint) else Color.{tint.a, tint.a, tint.a, tint.a}
     cx0 := GpuFloor(cast(float64)clip.x * scale + offset_x)
     cy0 := GpuFloor(cast(float64)clip.y * scale + offset_y)
@@ -1001,8 +1306,6 @@ DesktopGpuDrawImageMesh :: (args: *Cairo.RasterGpuMeshArgs) -> bool {
     cy1 := GpuCeil(cast(float64)(clip.y + clip.height) * scale + offset_y)
     if cx1 <= cx0 || cy1 <= cy0 { return true }
     gpu_clip := DesktopGpuRect.{cx0, cy0, cx1 - cx0, cy1 - cy0}
-    inv_w := 1.0 / cast(float32)img_w
-    inv_h := 1.0 / cast(float32)img_h
     for row: cast(s32)0..rows - 2 {
         ty0 := cast(float32)row / cast(float32)(rows - 1)
         ty1 := cast(float32)(row + 1) / cast(float32)(rows - 1)
@@ -1015,25 +1318,21 @@ DesktopGpuDrawImageMesh :: (args: *Cairo.RasterGpuMeshArgs) -> bool {
             sx1 := ifx source.width < 0.0 then source.x - source.width + source.width * tx1 else source.x + source.width * tx1
             tl := row * columns + col
             bl := tl + columns
-            va := DesktopGpuVertex.{
+            va := TexelVertex(
                 cast(float32)(cast(float64)points[tl].x * scale + offset_x),
-                cast(float32)(cast(float64)points[tl].y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a, sx0 * inv_w, sy0 * inv_h}
-            vb := DesktopGpuVertex.{
+                cast(float32)(cast(float64)points[tl].y * scale + offset_y), vc, sx0, sy0)
+            vb := TexelVertex(
                 cast(float32)(cast(float64)points[tl + 1].x * scale + offset_x),
-                cast(float32)(cast(float64)points[tl + 1].y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a, sx1 * inv_w, sy0 * inv_h}
-            vc_v := DesktopGpuVertex.{
+                cast(float32)(cast(float64)points[tl + 1].y * scale + offset_y), vc, sx1, sy0)
+            vc_v := TexelVertex(
                 cast(float32)(cast(float64)points[bl].x * scale + offset_x),
-                cast(float32)(cast(float64)points[bl].y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a, sx0 * inv_w, sy1 * inv_h}
-            vd := DesktopGpuVertex.{
+                cast(float32)(cast(float64)points[bl].y * scale + offset_y), vc, sx0, sy1)
+            vd := TexelVertex(
                 cast(float32)(cast(float64)points[bl + 1].x * scale + offset_x),
-                cast(float32)(cast(float64)points[bl + 1].y * scale + offset_y),
-                vc.r, vc.g, vc.b, vc.a, sx1 * inv_w, sy1 * inv_h}
-            PushTriangle(tex, args.smooth, true, gpu_clip, va, vb, vc_v)
-            PushTriangle(tex, args.smooth, true, gpu_clip, vb, vd, vc_v)
+                cast(float32)(cast(float64)points[bl + 1].y * scale + offset_y), vc, sx1, sy1)
+            PushImageTriangle(entry, args.smooth, true, gpu_clip, va, vb, vc_v)
+            PushImageTriangle(entry, args.smooth, true, gpu_clip, vb, vd, vc_v)
         }
     }
-    return true
+    return GpuOk()
 }

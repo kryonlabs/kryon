@@ -47,7 +47,7 @@ def environment():
         env.pop(key, None)
     env['HARMONY_DESKTOP_RECOVERY'] = '0'
     env['KRYON_REVIEW_FIXTURE'] = str(OUTPUT / 'fixture.png')
-    env.update(TMPDIR=str(OUTPUT), ZIRAN_PAR_THREADS='1', SDL_RENDER_DRIVER='software', LIBGL_ALWAYS_SOFTWARE='1')
+    env.update(TMPDIR=str(OUTPUT), ZIRAN_PAR_THREADS='1', LIBGL_ALWAYS_SOFTWARE='1')
     return env
 
 

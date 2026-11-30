@@ -18,7 +18,6 @@ ENV['HARMONY_DESKTOP_RECOVERY'] = '0'
 ENV['YUE_DESKTOP_RECOVERY'] = '0'
 ENV['TMPDIR'] = str(WORK)
 ENV['SDL_VIDEODRIVER'] = 'x11'
-ENV['SDL_RENDER_DRIVER'] = 'software'
 # Only the process-local virtual controllers (vendor/product zero) are eligible.
 ENV['SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT'] = '0x0000/0x0000'
 ENV['SDL_JOYSTICK_HIDAPI'] = '0'

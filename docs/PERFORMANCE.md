@@ -70,10 +70,10 @@ process's resident high-water mark on every run.
 Both hosts run 10 warmup and 120 measured frames for **each** state and mode.
 Retained mode tests that unchanged frames emit no raster commands. Forced repaint
 invalidates the paint snapshot before every frame and includes widget composition,
-commit, rasterization and, for desktop, SDL texture upload/presentation. Timings
+commit, rasterization and, for desktop, GPU drawing and presentation. Timings
 include monotonic wall time and process CPU time. They are CPU-side measurements,
-not GPU timestamps or input latency. The desktop uses SDL's software presentation
-on private Xvfb; the pixmap uses its actual CPU raster and bundled font outlines.
+not GPU timestamps or input latency. The desktop draws on the GPU through Mesa's
+GL on private Xvfb; the pixmap uses its actual CPU raster and bundled font outlines.
 The fixture image is identical on both hosts.
 
 Runner `/proc/self/status` supplies peak and steady RSS after warmup/measurement;

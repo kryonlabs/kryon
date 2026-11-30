@@ -47,7 +47,7 @@ def environment():
         'DBUS_SESSION_BUS_ADDRESS', 'SESSION_MANAGER', 'DESKTOP_STARTUP_ID',
         'XDG_SESSION_ID', 'XDG_SESSION_TYPE', 'KRYON_CAPTURE_PATH'}
     env = {key: value for key, value in os.environ.items() if key not in scrub}
-    env.update(YUE_DESKTOP_RECOVERY='0', SDL_RENDER_DRIVER='software',
+    env.update(YUE_DESKTOP_RECOVERY='0',
         LIBGL_ALWAYS_SOFTWARE='1', KRYON_FONT_PATH=str(ROOT / 'assets/fonts/LiberationSans-Regular.ttf'))
     return env
 

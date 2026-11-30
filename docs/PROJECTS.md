@@ -190,12 +190,12 @@ terminal; otherwise it uses the default.
 | Backend | Host | Requirements |
 | --- | --- | --- |
 | `terminal` | 80 × 24 terminal cells | TTY for interactive input; redirected output renders once |
-| `desktop` | SDL2 window with Cairo raster | SDL2, Cairo, and FreeType development libraries |
+| `desktop` | SDL2 window drawn on the GPU | SDL2 with a hardware renderer (OpenGL, OpenGL ES, Direct3D, Metal or Vulkan), Cairo, and FreeType development libraries |
 | `canvas` | WebGL2 browser page | Emscripten with Asyncify; see [Canvas host](canvas.md) |
 | `android` | installable APK through a generated `droid/` Gradle project and direct NativeActivity host | a JDK, the Android SDK with NDK `28.2.13676358` and CMake `3.22.1`, the locked codec source packages, and `[tool.kryon.android] package`; see [Android host](BACKENDS.md#android-host) |
 
-The SDL desktop host presents its already rasterized pixels through the
-software renderer and an unaccelerated window surface by default. Custom
+The SDL desktop host draws on the GPU and does not open without a hardware
+renderer that has render-target textures ([Hosts](BACKENDS.md)). Custom
 SDL pixel hosts can import `kryon/pixmap_sdl` and call
 `CreatePixmapRenderer(window)` on the window's owner thread before creating
 their texture. The host retains ownership of its window, renderer, texture

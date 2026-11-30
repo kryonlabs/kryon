@@ -11,7 +11,7 @@ unset SESSION_MANAGER DESKTOP_SESSION XDG_SESSION_ID XDG_SESSION_TYPE
 unset SDL_WINDOWID WAYLAND_SOCKET
 export YUE_DESKTOP_RECOVERY=0
 export TMPDIR="$work" XDG_RUNTIME_DIR="$runtime"
-export SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
+export SDL_VIDEODRIVER=x11
 # The test closes and reopens its window; keep the private server unreset.
 xvfb="-noreset -screen 0 640x480x24"
 libs="$(pkg-config --libs sdl2 cairo freetype2 pangocairo fontconfig glib-2.0) -lm -lpthread"

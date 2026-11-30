@@ -15,7 +15,6 @@ Warp :: (window: *void, x: s32, y: s32) #foreign sdl "SDL_WarpMouseInWindow";
 Delay :: (milliseconds: u32) #foreign sdl "SDL_Delay";
 GetRenderer :: (window: *void) -> *void #foreign sdl "SDL_GetRenderer";
 ReadPixel :: (renderer: *void, rect: *PixelBounds, format: u32, data: *u32, pitch: s32) -> s32 #foreign sdl "SDL_RenderReadPixels";
-ReadRgb :: (pixel: u32, format: *void, red: *u8, green: *u8, blue: *u8) #foreign sdl "SDL_GetRGB";
 PixelBounds :: struct { x: s32; y: s32; width: s32; height: s32; }
 
 Pixel :: (x: s32, y: s32) -> u32 {
@@ -23,27 +22,12 @@ Pixel :: (x: s32, y: s32) -> u32 {
     return (cast(*u32)*data[cast(s64)y * Raster.RasterSurfaceStride()])[x]
 }
 
-// Read the actual presentation target. SDL's software window path has no
-// renderer: its borrowed surface is the displayed buffer, not a texture.
+// Read the actual presentation target.
 PresentedPixel :: (x: s32, y: s32, pixel: *u32) -> bool {
-    window := Desktop.DesktopWindow()
-    renderer := GetRenderer(window)
-    if renderer != null {
-        area := PixelBounds.{x, y, 1, 1}
-        return ReadPixel(renderer, *area, cast(u32)0x16362004, pixel, 4) == 0
-    }
-    surface := cast(*Desktop.DesktopWindowSurface)Desktop.GetWindowSurface(window)
-    if surface == null || surface.format == null || surface.pixels == null ||
-        surface.format.bytes != 4 || x < 0 || y < 0 ||
-        x >= surface.width || y >= surface.height { return false }
-    row := cast(*u32)*surface.pixels[cast(s64)y * surface.pitch]
-    red: u8
-    green: u8
-    blue: u8
-    ReadRgb(row[x], cast(*void)surface.format, *red, *green, *blue)
-    pixel.* = cast(u32)0xff000000 | (cast(u32)red << 16) |
-        (cast(u32)green << 8) | cast(u32)blue
-    return true
+    renderer := GetRenderer(Desktop.DesktopWindow())
+    if renderer == null { return false }
+    area := PixelBounds.{x, y, 1, 1}
+    return ReadPixel(renderer, *area, cast(u32)0x16362004, pixel, 4) == 0
 }
 
 Draw :: (session: Session) -> s32 {

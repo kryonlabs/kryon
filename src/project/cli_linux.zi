@@ -662,8 +662,7 @@ PreviewRun :: (options: PreviewOptions, profile: ProjectProfile, args: []string)
     }
     if !SetEnvironment("HARMONY_DESKTOP_RECOVERY", "0") ||
     !SetEnvironment("YUE_DESKTOP_RECOVERY", "0") ||
-    !SetEnvironment("SDL_VIDEODRIVER", "dummy") ||
-    !SetEnvironment("SDL_RENDER_DRIVER", "software") ||
+    !SetEnvironment("SDL_VIDEODRIVER", "offscreen") ||
     !SetEnvironment("KRYON_PREVIEW_THEME", options.theme) ||
     !SetEnvironment("KRYON_PREVIEW_HEIGHT", options.height) {
         return Error("cannot configure the preview renderer")

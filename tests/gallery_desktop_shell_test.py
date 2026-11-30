@@ -40,7 +40,7 @@ class CursorImage(C.Structure):
 def environment():
     env = {key: value for key, value in os.environ.items() if key not in SCRUB}
     env.update(
-        YUE_DESKTOP_RECOVERY='0', SDL_RENDER_DRIVER='software',
+        YUE_DESKTOP_RECOVERY='0',
         LIBGL_ALWAYS_SOFTWARE='1',
         KRYON_FONT_PATH=str(ROOT / 'assets/fonts/LiberationSans-Regular.ttf'))
     return env

@@ -11,7 +11,7 @@ unset SESSION_MANAGER DESKTOP_SESSION XDG_SESSION_ID XDG_SESSION_TYPE
 unset SDL_WINDOWID WAYLAND_SOCKET
 export YUE_DESKTOP_RECOVERY=0
 export TMPDIR="$work" XDG_RUNTIME_DIR="$runtime"
-export SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
+export SDL_VIDEODRIVER=x11
 # The test closes and reopens its window. Xvfb resets when its last client
 # leaves, and a reconnect during the reset fails ("x11 not available"), which
 # a desktop's server never does; keep this server running unreset.

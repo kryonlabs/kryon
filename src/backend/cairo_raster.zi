@@ -197,7 +197,7 @@ layout_capacity: s64;
 layout: *void;
 font_description: *void;
 font_family: [256]u8;
-text_error: bool;
+frame_error: bool;
 // Pango owns each cached string and glyph run. A short bounded working set
 // avoids reshaping labels as measurement and painting alternate between them.
 ShapedSpanEntry :: struct { first: s32; last: s32; spans: GlyphSpans }
@@ -380,6 +380,23 @@ RasterGpuTextArgs :: struct {
     outer_clip: Rectangle
 }
 
+RASTER_GPU_ATLAS_TEXT_BYTES :: 128;
+RASTER_GPU_ATLAS_TEXT_WIDTH :: 512;
+RASTER_GPU_ATLAS_TEXT_HEIGHT :: 128;
+
+RasterGpuTextPixels :: struct {
+    run_width: s32
+    run_height: s32
+    left: s32
+    top: s32
+    width: s32
+    height: s32
+    data: *u8
+    stride: s32
+    is_color: bool
+    cache: bool
+}
+
 RasterGpuImageArgs :: struct {
     surface_ptr: *void
     texture_id: u32
@@ -431,8 +448,9 @@ RasterGpuLineCall :: #type (line: Rectangle, color: Color,
 RasterGpuTrianglesCall :: #type (points: []Vector2, color: Color,
     scale: float64, offset_x: float64, offset_y: float64) -> void;
 RasterGpuTextCachedCall :: #type (args: *RasterGpuTextArgs) -> bool;
-RasterGpuTextUploadCall :: #type (args: *RasterGpuTextArgs, bmp_w: s32, bmp_h: s32,
-    data: *u8, stride: s32, is_color: bool) -> bool;
+RasterGpuTextUploadCall :: #type (args: *RasterGpuTextArgs, pixels: *RasterGpuTextPixels) -> bool;
+RasterGpuPixelsCall :: #type (data: *u8, stride: s32, width: s32, height: s32, x: s32, y: s32) -> bool;
+RasterGpuFinishCall :: #type () -> bool;
 RasterGpuImageCall :: #type (args: *RasterGpuImageArgs) -> bool;
 RasterGpuImageMeshCall :: #type (args: *RasterGpuMeshArgs) -> bool;
 RasterGpuReadbackCall :: #type (pixels: *u8, stride: s32) -> bool;
@@ -447,10 +465,12 @@ RasterGpuHooks :: struct {
     triangles: RasterGpuTrianglesCall
     text_cached: RasterGpuTextCachedCall
     text_upload: RasterGpuTextUploadCall
+    pixels: RasterGpuPixelsCall
     image: RasterGpuImageCall
     image_mesh: RasterGpuImageMeshCall
     readback: RasterGpuReadbackCall
     invalidate_images: RasterGpuInvalidateCall
+    finish: RasterGpuFinishCall
 }
 raster_gpu: RasterGpuHooks;
 
@@ -467,7 +487,7 @@ RasterGpuOn :: () -> bool {
 // Lazily allocates/resizes the Cairo readback surface when a GPU frame is
 // explicitly read back for PNG capture or FramePreviousSnapshotHost.
 RasterReadbackGpuSurface :: () -> bool {
-    if !RasterGpuOn() || raster_gpu.readback == null { return true }
+    if !RasterGpuOn() { return true }
     if raster_gpu_width <= 0 || raster_gpu_height <= 0 { return false }
     if surface == null || ImageSurfaceWidth(surface) != raster_gpu_width ||
     ImageSurfaceHeight(surface) != raster_gpu_height {
@@ -747,26 +767,6 @@ OpenRaster :: (width: s32, height: s32) -> bool {
     return paint != null && Status(paint) == 0
 }
 
-// A software desktop can lend its window surface instead of keeping a second
-// full-frame pixel allocation. The host must rebind after SDL replaces it.
-OpenRasterInto :: (width: s32, height: s32, pixels: *u8, stride: s32) -> bool {
-    if pixels == null || width <= 0 || height <= 0 || stride < width * 4 { return false }
-    if raster_text_close != null { raster_text_close() }
-    if paint != null { Destroy(paint); paint = null }
-    if surface != null { SurfaceDestroy(surface); surface = null }
-    surface = ImageSurfaceBorrow(pixels, 0, width, height, stride)
-    if surface == null || SurfaceStatus(surface) != 0 { return false }
-    paint = Create(surface)
-    if paint != null {
-        Translate(paint, raster_offset_x, raster_offset_y)
-        Scale(paint, raster_scale, raster_scale)
-    }
-    raster_gpu_width = width; raster_gpu_height = height
-    raster_main_surface = surface
-    raster_target_swapped = false
-    return paint != null && Status(paint) == 0
-}
-
 // Kryon's font and the shaped layouts open with the first text the window
 // measures or draws. Every text entry opens them before saving paint state,
 // so the font options stay on the window's paint.
@@ -870,7 +870,7 @@ BeginRasterFrame :: (retain: bool = false) {
     if raster_smooth_pump != null { unused raster_smooth_pump() }
     raster_appearance = .{}
     frame_pending = true
-    text_error = false
+    frame_error = false
     if !retain { PrepareRasterPaint() }
 }
 
@@ -883,7 +883,7 @@ PrepareRasterPaint :: () {
     color: Color = .{248, 250, 252, 255}
     // Frame code may install a palette before emitting its first draw.
     if raster_appearance.background != null { color = ColorFromPacked(raster_appearance.background(false)) }
-    if RasterGpuOn() && raster_gpu.clear != null {
+    if RasterGpuOn() {
         raster_gpu.clear(color)
         return
     }
@@ -900,7 +900,7 @@ PrepareRasterPaint :: () {
 ClearRasterFrame :: (color: Color) {
     frame_pending = false
     raster_presented_surface = null
-    if RasterGpuOn() && raster_gpu.clear != null {
+    if RasterGpuOn() {
         raster_gpu.clear(color)
         return
     }
@@ -918,8 +918,8 @@ ClearRasterFrame :: (color: Color) {
 FinishRasterFrame :: (retain: bool = false) -> bool {
     // A changed frame with no commands still replaces the previous picture.
     if !retain { PrepareRasterPaint() }
-    if RasterGpuOn() { return !text_error }
-    if text_error || Status(paint) != 0 { return false }
+    if RasterGpuOn() { return raster_gpu.finish() && !frame_error }
+    if frame_error || Status(paint) != 0 { return false }
     SurfaceFlush(surface)
     if SurfaceStatus(surface) != 0 { return false }
     return true
@@ -1036,16 +1036,18 @@ CairoCeilS32 :: (value: float64) -> s32 {
     return ifx value > cast(float64)n then n + 1 else n
 }
 
+CairoFloorS32 :: (value: float64) -> s32 {
+    n := cast(s32)value
+    return ifx value < cast(float64)n then n - 1 else n
+}
+
 // Draws text on the GPU using the Pango/Cairo shaped glyph atlas cache.
 // On atlas hit, zero Cairo calls occur; on miss, only the small text run is
 // rasterized once to a temporary surface and uploaded into GPU VRAM.
 CairoGpuDrawText :: (value: string, x: s32, y: s32, font: s32, color: Color,
     has_clip: bool, clip: Rectangle, rotated: bool, origin: Vector2, rotation: float32,
-    outer_clipped: bool, outer_clip: Rectangle) -> bool {
-    if !RasterGpuOn() || raster_gpu.text_cached == null || raster_gpu.text_upload == null {
-        return false
-    }
-    if value.count == 0 { return true }
+    outer_clipped: bool, outer_clip: Rectangle) {
+    if value.count == 0 { return }
     family := ShapedFamily(text_raster_typeface)
     style := text_glyph_style
     weight := ifx style.weight > 0 then style.weight else 400
@@ -1057,35 +1059,71 @@ CairoGpuDrawText :: (value: string, x: s32, y: s32, font: s32, color: Color,
         x, y, color, has_clip, clip, rotated, origin, rotation,
         outer_clipped, outer_clip
     }
-    if raster_gpu.text_cached(*args) {
-        return true
-    }
-    if !ShapedLayout(value, font, text_raster_typeface) { text_error = true; return true }
+    if raster_gpu.text_cached(*args) { return }
+    if !ShapedLayout(value, font, text_raster_typeface) { frame_error = true; return }
     laid_w: s32 = 0; laid_h: s32 = 0
     LayoutSize(layout, *laid_w, *laid_h)
-    if laid_w <= 0 || laid_h <= 0 { return true }
-    bmp_w := CairoCeilS32(cast(float64)laid_w * raster_scale) + 2
-    bmp_h := CairoCeilS32(cast(float64)laid_h * raster_scale) + 2
-    if bmp_w <= 0 || bmp_h <= 0 || bmp_w > 4096 || bmp_h > 4096 { return false }
-    scratch := ImageSurfaceCreate(0, bmp_w, bmp_h)
+    if laid_w <= 0 || laid_h <= 0 { return }
+    pixels: RasterGpuTextPixels
+    pixels.run_width = CairoCeilS32(cast(float64)laid_w * raster_scale) + 2
+    pixels.run_height = CairoCeilS32(cast(float64)laid_h * raster_scale) + 2
+    pixels.cache = value.count <= RASTER_GPU_ATLAS_TEXT_BYTES &&
+        pixels.run_width <= RASTER_GPU_ATLAS_TEXT_WIDTH && pixels.run_height <= RASTER_GPU_ATLAS_TEXT_HEIGHT
+    left: s32 = 0; top: s32 = 0
+    right := pixels.run_width; bottom := pixels.run_height
+    if !pixels.cache && !rotated {
+        run_x := cast(float64)x * raster_scale + raster_offset_x
+        run_y := cast(float64)y * raster_scale + raster_offset_y
+        view_x0: float64 = 0.0; view_y0: float64 = 0.0
+        view_x1 := cast(float64)raster_gpu_width; view_y1 := cast(float64)raster_gpu_height
+        if has_clip {
+            clip_x0 := cast(float64)clip.x * raster_scale + raster_offset_x
+            clip_y0 := cast(float64)clip.y * raster_scale + raster_offset_y
+            clip_x1 := clip_x0 + cast(float64)clip.width * raster_scale
+            clip_y1 := clip_y0 + cast(float64)clip.height * raster_scale
+            if clip_x0 > view_x0 { view_x0 = clip_x0 }
+            if clip_y0 > view_y0 { view_y0 = clip_y0 }
+            if clip_x1 < view_x1 { view_x1 = clip_x1 }
+            if clip_y1 < view_y1 { view_y1 = clip_y1 }
+        }
+        left = CairoFloorS32(view_x0 - run_x); top = CairoFloorS32(view_y0 - run_y)
+        right = CairoCeilS32(view_x1 - run_x); bottom = CairoCeilS32(view_y1 - run_y)
+    } else if !pixels.cache && has_clip {
+        left = CairoFloorS32((cast(float64)clip.x - cast(float64)x) * raster_scale)
+        top = CairoFloorS32((cast(float64)clip.y - cast(float64)y) * raster_scale)
+        right = CairoCeilS32((cast(float64)(clip.x + clip.width) - cast(float64)x) * raster_scale)
+        bottom = CairoCeilS32((cast(float64)(clip.y + clip.height) - cast(float64)y) * raster_scale)
+    }
+    if left < 0 { left = 0 }
+    if top < 0 { top = 0 }
+    if right > pixels.run_width { right = pixels.run_width }
+    if bottom > pixels.run_height { bottom = pixels.run_height }
+    if right <= left || bottom <= top { return }
+    pixels.left = left; pixels.top = top
+    pixels.width = right - left; pixels.height = bottom - top
+    scratch := ImageSurfaceCreate(0, pixels.width, pixels.height)
     if scratch == null || SurfaceStatus(scratch) != 0 {
         if scratch != null { SurfaceDestroy(scratch) }
-        return false
+        frame_error = true
+        return
     }
     ctx := Create(scratch)
-    if ctx == null { SurfaceDestroy(scratch); return false }
+    if ctx == null { SurfaceDestroy(scratch); frame_error = true; return }
+    Translate(ctx, -cast(float64)left, -cast(float64)top)
     Scale(ctx, raster_scale, raster_scale)
     SetSourceRGBA(ctx, 1.0, 1.0, 1.0, 1.0)
     MoveTo(ctx, 0.0, 0.0)
     LayoutShow(ctx, layout)
+    drawn := Status(ctx) == 0
     Destroy(ctx)
     SurfaceFlush(scratch)
+    if !drawn { SurfaceDestroy(scratch); frame_error = true; return }
     data := ImageSurfaceData(scratch)
     stride := ImageSurfaceStride(scratch)
     is_color := false
-    for py: cast(s32)0..bmp_h - 1 {
+    for py: cast(s32)0..pixels.height - 1 {
         row := *data[cast(s64)py * cast(s64)stride]
-        for px: cast(s32)0..bmp_w - 1 {
+        for px: cast(s32)0..pixels.width - 1 {
             word := (cast(*u32)(*row[cast(s64)px * 4])).*
             if (word >> cast(u32)24) != cast(u32)0 {
                 r := (word >> cast(u32)16) & cast(u32)255
@@ -1096,16 +1134,16 @@ CairoGpuDrawText :: (value: string, x: s32, y: s32, font: s32, color: Color,
         }
         if is_color { break }
     }
-    ok := raster_gpu.text_upload(*args, bmp_w, bmp_h, data, stride, is_color)
+    pixels.data = data; pixels.stride = stride; pixels.is_color = is_color
+    if !raster_gpu.text_upload(*args, *pixels) { frame_error = true }
     SurfaceDestroy(scratch)
-    return ok
 }
 
 #program_export
 RasterRoundedRectangle :: (bounds: Rectangle, radius: float32,
     segments: s32, color: Color) {
     PrepareRasterPaint()
-    if RasterGpuOn() && raster_gpu.rounded_rect != null {
+    if RasterGpuOn() {
         raster_gpu.rounded_rect(bounds, radius, color, raster_scale, raster_offset_x, raster_offset_y)
         return
     }
@@ -1118,7 +1156,7 @@ RasterRoundedRectangle :: (bounds: Rectangle, radius: float32,
 RasterRoundedRectangleOutline :: (bounds: Rectangle, radius: float32,
     segments: s32, width: float32, color: Color) {
     PrepareRasterPaint()
-    if RasterGpuOn() && raster_gpu.rounded_outline != null {
+    if RasterGpuOn() {
         raster_gpu.rounded_outline(bounds, radius, width, color, raster_scale, raster_offset_x, raster_offset_y)
         return
     }
@@ -1131,7 +1169,7 @@ RasterRoundedRectangleOutline :: (bounds: Rectangle, radius: float32,
 #program_export
 RasterLine :: (line: Rectangle, color: Color) {
     PrepareRasterPaint()
-    if RasterGpuOn() && raster_gpu.line != null {
+    if RasterGpuOn() {
         raster_gpu.line(line, color, raster_scale, raster_offset_x, raster_offset_y)
         return
     }
@@ -1148,7 +1186,7 @@ RasterLine :: (line: Rectangle, color: Color) {
 #program_export
 RasterTriangles :: (points: []Vector2, color: Color) {
     PrepareRasterPaint()
-    if RasterGpuOn() && raster_gpu.triangles != null {
+    if RasterGpuOn() {
         raster_gpu.triangles(points, color, raster_scale, raster_offset_x, raster_offset_y)
         return
     }
@@ -1171,11 +1209,12 @@ RasterTriangles :: (points: []Vector2, color: Color) {
 RasterText :: (value: string, x: s32, y: s32,
     font: s32, color: Color) {
     PrepareRasterPaint()
-    no_rect: Rectangle; no_origin: Vector2
-    if CairoGpuDrawText(value, x, y, font, color, false, no_rect, false, no_origin, 0.0, false, no_rect) {
+    if RasterGpuOn() {
+        no_rect: Rectangle; no_origin: Vector2
+        CairoGpuDrawText(value, x, y, font, color, false, no_rect, false, no_origin, 0.0, false, no_rect)
         return
     }
-    if !ShapedLayout(value, font, text_raster_typeface) { text_error = true; return }
+    if !ShapedLayout(value, font, text_raster_typeface) { frame_error = true; return }
     MoveTo(paint, cast(float64)x, cast(float64)y)
     SetColor(color)
     LayoutShow(paint, layout)
@@ -1185,11 +1224,12 @@ RasterText :: (value: string, x: s32, y: s32,
 RasterTextClipped :: (value: string, x: s32, y: s32,
     font: s32, color: Color, clip: Rectangle) {
     PrepareRasterPaint()
-    no_rect: Rectangle; no_origin: Vector2
-    if CairoGpuDrawText(value, x, y, font, color, true, clip, false, no_origin, 0.0, false, no_rect) {
+    if RasterGpuOn() {
+        no_rect: Rectangle; no_origin: Vector2
+        CairoGpuDrawText(value, x, y, font, color, true, clip, false, no_origin, 0.0, false, no_rect)
         return
     }
-    if !CairoTextOpen() { text_error = true; return }
+    if !CairoTextOpen() { frame_error = true; return }
     Save(paint)
     CanvasRectangle(paint, clip.x, clip.y,
         clip.width, clip.height)
@@ -1428,7 +1468,7 @@ CairoForgetCachedImage :: (index: s32) {
     if item.image == null { return }
     image_bytes -= item.bytes
     Lanczos.LanczosForget(item.serial)
-    if raster_gpu.active && raster_gpu.invalidate_images != null { raster_gpu.invalidate_images() }
+    if raster_gpu.active { raster_gpu.invalidate_images() }
     SurfaceDestroy(item.image)
     item.* = .{}
 }
@@ -1644,6 +1684,41 @@ CairoManagedImage :: (id: u32) -> *void {
     return image
 }
 
+CairoGpuRoundedImage :: (asset_path: string, texture_id: u32,
+    source: Rectangle, destination: Rectangle, clip: Rectangle,
+    origin: Vector2, rotation: float32, radius: float32, tint: Color) {
+    left := cast(float64)clip.x * raster_scale + raster_offset_x
+    top := cast(float64)clip.y * raster_scale + raster_offset_y
+    x0 := CairoFloorS32(left)
+    y0 := CairoFloorS32(top)
+    x1 := CairoCeilS32(left + cast(float64)clip.width * raster_scale)
+    y1 := CairoCeilS32(top + cast(float64)clip.height * raster_scale)
+    if x0 < 0 { x0 = 0 }
+    if y0 < 0 { y0 = 0 }
+    if x1 > raster_gpu_width { x1 = raster_gpu_width }
+    if y1 > raster_gpu_height { y1 = raster_gpu_height }
+    if x1 <= x0 || y1 <= y0 { return }
+    scratch := ImageSurfaceCreate(0, x1 - x0, y1 - y0)
+    if scratch == null || SurfaceStatus(scratch) != 0 {
+        if scratch != null { SurfaceDestroy(scratch) }
+        frame_error = true
+        return
+    }
+    ctx := Create(scratch)
+    if ctx == null { SurfaceDestroy(scratch); frame_error = true; return }
+    Translate(ctx, raster_offset_x - cast(float64)x0, raster_offset_y - cast(float64)y0)
+    Scale(ctx, raster_scale, raster_scale)
+    previous := RasterUseTarget(RasterTarget.{scratch, ctx, false})
+    RasterImage(asset_path, texture_id, source, destination, clip, origin, rotation, radius, tint)
+    unused RasterUseTarget(previous)
+    drawn := Status(ctx) == 0
+    Destroy(ctx)
+    SurfaceFlush(scratch)
+    if !drawn || !raster_gpu.pixels(ImageSurfaceData(scratch), ImageSurfaceStride(scratch),
+        x1 - x0, y1 - y0, x0, y0) { frame_error = true }
+    SurfaceDestroy(scratch)
+}
+
 #program_export
 RasterImage :: (asset_path: string, texture_id: u32,
     source: Rectangle, destination: Rectangle, clip: Rectangle,
@@ -1665,7 +1740,12 @@ RasterImage :: (asset_path: string, texture_id: u32,
         print("Kryon: skipped image: invalid or unavailable picture\n")
         return
     }
-    if RasterGpuOn() && raster_gpu.image != null && radius <= 0.0 {
+    if RasterGpuOn() {
+        if radius > 0.0 {
+            CairoGpuRoundedImage(asset_path, texture_id, source, destination, clip, origin, rotation, radius, tint)
+            CairoReleaseManaged(texture_id, image)
+            return
+        }
         SurfaceFlush(image)
         img_w := ImageSurfaceWidth(image)
         img_h := ImageSurfaceHeight(image)
@@ -1684,46 +1764,9 @@ RasterImage :: (asset_path: string, texture_id: u32,
             source, destination, clip, origin, rotation, tint,
             CurrentPaintSmooth(), polygon, raster_scale, raster_offset_x, raster_offset_y
         }
-        if raster_gpu.image(*args) {
-            CairoReleaseManaged(texture_id, image)
-            return
-        }
-    }
-    if RasterGpuOn() && raster_gpu.image != null && radius > 0.0 {
-        // Rounded-corner image: rasterize just the clipped image bounds into a
-        // small scratch surface and composite on the GPU.
-        bw := CairoCeilS32(cast(float64)clip.width * raster_scale)
-        bh := CairoCeilS32(cast(float64)clip.height * raster_scale)
-        if bw > 0 && bh > 0 && bw <= 4096 && bh <= 4096 {
-            scratch := ImageSurfaceCreate(0, bw, bh)
-            if scratch != null && SurfaceStatus(scratch) == 0 {
-                ctx := Create(scratch)
-                if ctx != null {
-                    Scale(ctx, raster_scale, raster_scale)
-                    Translate(ctx, -cast(float64)clip.x, -cast(float64)clip.y)
-                    prev := RasterUseTarget(RasterTarget.{scratch, ctx, false})
-                    RasterImage(asset_path, texture_id, source, destination, clip, origin, rotation, radius, tint)
-                    unused RasterUseTarget(prev)
-                    Destroy(ctx)
-                    SurfaceFlush(scratch)
-                    empty_poly: []Vector2
-                    no_orig: Vector2
-                    white := Color.{255, 255, 255, 255}
-                    args: RasterGpuImageArgs = .{
-                        null, 0, 0, bw, bh,
-                        ImageSurfaceData(scratch), ImageSurfaceStride(scratch),
-                        Rectangle.{0.0, 0.0, cast(float32)bw, cast(float32)bh},
-                        clip, clip, no_orig, 0.0, white, true, empty_poly,
-                        raster_scale, raster_offset_x, raster_offset_y
-                    }
-                    unused raster_gpu.image(*args)
-                }
-                SurfaceDestroy(scratch)
-                CairoReleaseManaged(texture_id, image)
-                return
-            }
-            if scratch != null { SurfaceDestroy(scratch) }
-        }
+        if !raster_gpu.image(*args) { frame_error = true }
+        CairoReleaseManaged(texture_id, image)
+        return
     }
     mirror_x := source.width < 0.0; mirror_y := source.height < 0.0
     if mirror_x { source.width = -source.width }
@@ -1848,7 +1891,7 @@ RasterImageMesh :: (asset_path: string, texture_id: u32, source: Rectangle,
         print("Kryon: skipped image: invalid or unavailable picture\n")
         return
     }
-    if RasterGpuOn() && raster_gpu.image_mesh != null {
+    if RasterGpuOn() {
         SurfaceFlush(image)
         img_w := ImageSurfaceWidth(image)
         img_h := ImageSurfaceHeight(image)
@@ -1866,10 +1909,9 @@ RasterImageMesh :: (asset_path: string, texture_id: u32, source: Rectangle,
             source, points, columns, rows, clip, tint, CurrentPaintSmooth(),
             raster_scale, raster_offset_x, raster_offset_y
         }
-        if raster_gpu.image_mesh(*args) {
-            CairoReleaseManaged(texture_id, image)
-            return
-        }
+        if !raster_gpu.image_mesh(*args) { frame_error = true }
+        CairoReleaseManaged(texture_id, image)
+        return
     }
     Save(paint)
     CanvasRectangle(paint, cast(float64)clip.x, cast(float64)clip.y,
@@ -1989,8 +2031,9 @@ RasterTextRotated :: (value: string, x: s32, y: s32, font: s32,
     PrepareRasterPaint()
     unused italic
     stroke := ifx emphasis then (ifx font / 24 > 0 then font / 24 else 1) else 0
-    if CairoGpuDrawText(value, x + stroke, y, font, color, true, clip,
-        true, origin, rotation, outer_clipped, outer_clip) {
+    if RasterGpuOn() {
+        CairoGpuDrawText(value, x + stroke, y, font, color, true, clip,
+            true, origin, rotation, outer_clipped, outer_clip)
         return
     }
     Save(paint)

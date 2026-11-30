@@ -84,7 +84,7 @@ def preview_test():
     scratch = ROOT / 'build/scratch'
     scratch.mkdir(parents=True, exist_ok=True)
     # The preview driver captures offscreen and refuses other SDL drivers.
-    os.environ['SDL_VIDEODRIVER'] = 'dummy'
+    os.environ['SDL_VIDEODRIVER'] = 'offscreen'
     with tempfile.TemporaryDirectory(prefix='project-preview-', dir=scratch) as temporary:
         project = Path(temporary)
         kryon_test_project(project)
@@ -133,7 +133,7 @@ export function main(): s32 { return App.Run({title: "preview"}, Frame); }
         light = ['controls', '--width', '321', '--height', '179', '--theme', 'light']
         args = [*light, '--output', 'output space/light.png']
         run(['env', f"PATH={ZIRAN.parent}:{os.environ['PATH']}", 'DISPLAY=invalid-for-preview',
-             'WAYLAND_DISPLAY=invalid-for-preview', 'SDL_VIDEODRIVER=dummy',
+             'WAYLAND_DISPLAY=invalid-for-preview', 'SDL_VIDEODRIVER=offscreen',
              front_door, 'preview', *args], project)
         run([*cli, *light, '--output', 'output space/repeat'], project)
         run([*cli, 'controls', '--theme', 'dark', '--width', '173', '--height', '97',

@@ -24,7 +24,7 @@ def clean_environment():
                  'DBUS_SESSION_BUS_ADDRESS', 'SESSION_MANAGER', 'DESKTOP_STARTUP_ID',
                  'XDG_SESSION_ID', 'XDG_SESSION_TYPE'):
         env.pop(name, None)
-    env.update(HARMONY_DESKTOP_RECOVERY='0', YUE_DESKTOP_RECOVERY='0', SDL_RENDER_DRIVER='software',
+    env.update(HARMONY_DESKTOP_RECOVERY='0', YUE_DESKTOP_RECOVERY='0',
                LIBGL_ALWAYS_SOFTWARE='1', ZIRAN_PAR_THREADS='1')
     return env
 
