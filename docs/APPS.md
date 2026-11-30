@@ -175,3 +175,16 @@ and before entering `App.Run`. Both routes use that ID to open the same
 directory. Renaming the `.zx` or executable preserves access to the documents.
 Use `DocumentStorageReady`, `DocumentWrite`, and `DocumentFlush` to confirm a
 save. See the [document storage paths and API contract](PERSISTENCE.md#native-desktop-zx).
+
+## Clock in native desktop ZX apps
+
+An `App.Run` bundle can read the desktop wall clock through `std/date_time`.
+`UnixNow` returns seconds since the Unix epoch, and `LocalNow` returns the
+host's local civil time. `std/guest_clock` provides wall milliseconds and a
+monotonic clock. `kryon/app_context` provides `AppNow` in fractional Unix
+seconds and `AppLocalOffset` in seconds east of UTC.
+
+`ziran run --backend native app.zx` binds these capabilities in the player.
+An executable built with `zx2native` uses the native clock capabilities in the
+desktop host registered by `make install-user`. `make zx-window-test` compares
+the clock readings from both routes against the host clock on private Xvfb.

@@ -7,7 +7,9 @@
 // manager's close request. With no host library registered, zx2native stops
 // at the gap that names the capability and writes nothing.
 // An App.Run bundle writes documents from a linked executable, updates them
-// through Ziran Run and reads them back from the renamed executable.
+// through Ziran Run and reads them back from the renamed executable. A clock
+// probe bundle samples UnixNow and LocalNow through std/date_time; the lane
+// checks each route's line against its own clock samples around the run.
 //
 // Run from the Kryon root after make zx-player zx-window-host, never against
 // the live desktop, with an absolute work folder, the player, the host
@@ -27,9 +29,16 @@
 #import "process_run_linux"
 #import "text_tools"
 using Vectors :: #import "vec";
+Time :: #import "std/date_time_linux";
 
 // The empty frame's colour, as desktop_window and zx_window clear to.
 EMPTY_COLOR :: 0xf8fafc
+
+// The clock probe's machine-readable line and the capability it needs.
+PROBE_MARK :: "clock probe: unix="
+CLOCK_CAPABILITY :: "UnixNowHost"
+CLOCK_ZONE :: "TZ=KRY-5:30"
+CLOCK_OFFSET :: 19800
 
 Path :: (folder: string, name: string) -> string {
     path: Vec(u8)
@@ -245,6 +254,117 @@ CheckPersistence :: (display: *PrivateDisplay, folder: string, ziran: string, zx
     return 0
 }
 
+// Reads the decimal integer at *cursor, moving cursor past its last digit.
+ScanInteger :: (text: string, cursor: *s64) -> (value: s64, ok: bool) {
+    at := cursor.*
+    while at < text.count && (text[at] < cast(u8)48 || text[at] > cast(u8)57) { at += 1 }
+    end := at
+    while end < text.count && text[end] >= cast(u8)48 && text[end] <= cast(u8)57 { end += 1 }
+    if end == at { return 0, false }
+    parsed, parsed_ok := TextInteger(text[at:end])
+    if !parsed_ok { return 0, false }
+    cursor.* = end
+    return parsed, true
+}
+
+// Runs one clock probe launch, checks its UI window and reads the probe line
+// it printed. Reports the Unix seconds the probe saw, or -1 when the line is
+// missing or disagrees with the lane's own clock samples around the run.
+CheckClockLaunch :: (display: *PrivateDisplay, command: []string, environment: []string,
+    log: string, before: s64) -> s64 {
+    app := StartOnDisplay(display, command, environment, "", log)
+    if !app.started || CheckUiWindow(display, *app, log) != 0 {
+        print("zx window: clock launch failed, see %\n", log)
+        return -1
+    }
+    after := Time.UnixNow()
+    output, output_ok := ReadEntireFile(log)
+    if !output_ok { print("zx window: cannot read %\n", log); return -1 }
+    at := TextFind(output, PROBE_MARK)
+    if at < 0 {
+        print("zx window: % has no clock probe line\n", log)
+        return -1
+    }
+    cursor := at + cast(s64)PROBE_MARK.count
+    unix, unix_ok := ScanInteger(output, *cursor)
+    year, year_ok := ScanInteger(output, *cursor)
+    month, month_ok := ScanInteger(output, *cursor)
+    day, day_ok := ScanInteger(output, *cursor)
+    hour, hour_ok := ScanInteger(output, *cursor)
+    minute, minute_ok := ScanInteger(output, *cursor)
+    second, second_ok := ScanInteger(output, *cursor)
+    if !unix_ok || !year_ok || !month_ok || !day_ok || !hour_ok || !minute_ok || !second_ok {
+        print("zx window: % has a malformed clock probe line\n", log)
+        return -1
+    }
+    if unix < before - 2 || unix > after + 2 {
+        print("zx window: % reported Unix time % outside %..%\n", log, unix, before, after)
+        return -1
+    }
+    // UnixNow is sampled before LocalNow, so the reported civil reading is
+    // the local time of that Unix second or up to two seconds later, which
+    // also covers a reading taken across midnight.
+    reference := Time.UtcAt(unix + CLOCK_OFFSET)
+    matched := false
+    delta: s64 = 0
+    while delta <= 2 {
+        expected := Time.UtcAt(unix + CLOCK_OFFSET + delta)
+        if expected.valid && year == expected.year && month == expected.month &&
+            day == expected.day && hour == expected.hour && minute == expected.minute &&
+            second == expected.second {
+            matched = true
+            break
+        }
+        delta += 1
+    }
+    if !matched {
+        print("zx window: % reported local %-%-%T%:%:% for Unix time %, expected near %-%-%T%:%:%\n",
+            log, year, month, day, hour, minute, second, unix,
+            reference.year, reference.month, reference.day, reference.hour, reference.minute, reference.second)
+        return -1
+    }
+    return unix
+}
+
+// Lowers the clock probe with zx2native against the registered host library
+// and runs it twice on the private display: once as the standalone
+// executable, once through Ziran Run. Both routes must sample UnixNow and
+// LocalNow within the lane's own clock window.
+CheckClock :: (display: *PrivateDisplay, folder: string, ziran: string, zx2native: string,
+    hosts: string, empty: string) -> s32 {
+    bundle := Path(folder, "clock.zx")
+    build: [12]string = .[ziran, "bundle", "--project", "--root", "tests/zx/clock",
+        "--module-path", "tests/zx/clock", "--entry", "clock_app:main", "-o", bundle,
+        "tests/zx/clock/clock_app.tsx"]
+    none: [0]string
+    if Run(build[:], none[:], Path(folder, "clock-bundle.log")) != 0 {
+        return Fail("clock_app.tsx does not bundle; see clock-bundle.log")
+    }
+    // With no host library registered, zx2native must stop at the gap naming
+    // the clock capability instead of inventing a time.
+    if !CheckHostGap(zx2native, bundle, empty, Path(folder, "clock-gap.elf"),
+        Path(folder, "clock-gap.log"), CLOCK_CAPABILITY) { return 1 }
+    executable := Path(folder, "clock.elf")
+    lower: [4]string = .[zx2native, "-o", executable, bundle]
+    linked: [1]string = .[Setting("ZIRAN_HOST_PATH", hosts)]
+    if Run(lower[:], linked[:], Path(folder, "clock-elf.log")) != 0 {
+        return Fail("zx2native did not link the clock bundle; see clock-elf.log")
+    }
+
+    direct: [1]string = .[executable]
+    native_env: [1]string = .[CLOCK_ZONE]
+    before := Time.UnixNow()
+    if CheckClockLaunch(display, direct[:], native_env[:],
+        Path(folder, "clock-native.log"), before) < 0 { return 1 }
+    player_env: [3]string = .[Setting("ZIRAN_HOST_PATH", hosts),
+        Setting("ZIRAN_NATIVE_CACHE", Path(folder, "clock-native")), CLOCK_ZONE]
+    run: [5]string = .[ziran, "run", "--backend", "native", bundle]
+    before = Time.UnixNow()
+    if CheckClockLaunch(display, run[:], player_env[:],
+        Path(folder, "clock-player.log"), before) < 0 { return 1 }
+    return 0
+}
+
 #program_export
 main :: (argc: s32, argv: **u8) -> s32 {
     if argc != 5 { return Fail("usage: zx_window_test FOLDER PLAYER LIBRARY ZX2NATIVE") }
@@ -340,7 +460,9 @@ main :: (argc: s32, argv: **u8) -> s32 {
     }
 
     if CheckPersistence(*display, folder, ziran, zx2native, hosts, empty) != 0 { return 1 }
+    if CheckClock(*display, folder, ziran, zx2native, hosts, empty) != 0 { return 1 }
     print("zx window: native windows and headless measurement passed; zx2native named the missing host capabilities\n")
     print("zx window: native executable and Ziran Run flushed and reopened two documents under the explicit app ID\n")
+    print("zx window: the clock probe's standalone executable and Ziran Run sampled sane UnixNow and LocalNow\n")
     return 0
 }

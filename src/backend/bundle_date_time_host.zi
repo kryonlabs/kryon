@@ -1,0 +1,67 @@
+// The portable std/date_time host, shared by Kryon's bundle players and the
+// native desktop host library. The std pair reads the same date_time_linux
+// provider bundle_time wraps, and the app_context pair reads bundle_time's
+// platform adapter directly, so every surface answers with one clock.
+#import "std/bundle_host"
+#import "bundle_time"
+#import "hosted_values"
+Civil :: #import "std/date_time_linux";
+Types :: #import "std/date_time_types";
+
+// Standard imports carry the "std_" identity in a checked project and the
+// bare module identity in standalone compilation. Match only these exact
+// identities; a different package's similarly named module grants nothing.
+DateTimeHostProvides :: (module: string, function: string) -> bool {
+    if module != "date_time" && module != "std_date_time" { return false }
+    return function == "LocalNowHost" || function == "UnixNowHost"
+}
+
+// Seconds since 1970-01-01 UTC, the exact reading std/date_time expects.
+DateTimeHostUnixNow :: () -> s64 {
+    return Civil.UnixNow()
+}
+
+// The machine's local civil reading.
+DateTimeHostLocalNow :: () -> Types.LocalDateTime {
+    return Civil.LocalNow()
+}
+
+// The app_context pair: seconds as a real number and the local zone's
+// offset from UTC in seconds, exactly what app_local answers in the player.
+DateTimeHostAppNow :: () -> float64 {
+    return cast(float64)BundleUnixMilliseconds() / 1000.0
+}
+
+DateTimeHostLocalOffset :: () -> s32 {
+    return BundleLocalOffset()
+}
+
+// The reading as a by-name record. FIELDS must be at least eight slots
+// owned by the dispatching player: the answer borrows them only while the
+// call is answered, and the runtime matches fields by name, so the bundle
+// may lay its LocalDateTime out differently.
+DateTimeHostValue :: (reading: Types.LocalDateTime, fields: []HostField) -> HostValue {
+    fields[0] = HostField.{HostTextData("year"), HostScalar("s32", cast(s64)reading.year)}
+    fields[1] = HostField.{HostTextData("month"), HostScalar("s32", cast(s64)reading.month)}
+    fields[2] = HostField.{HostTextData("day"), HostScalar("s32", cast(s64)reading.day)}
+    fields[3] = HostField.{HostTextData("day_of_year"), HostScalar("s32", cast(s64)reading.day_of_year)}
+    fields[4] = HostField.{HostTextData("hour"), HostScalar("s32", cast(s64)reading.hour)}
+    fields[5] = HostField.{HostTextData("minute"), HostScalar("s32", cast(s64)reading.minute)}
+    fields[6] = HostField.{HostTextData("second"), HostScalar("s32", cast(s64)reading.second)}
+    fields[7] = HostField.{HostTextData("valid"), HostScalar("bool", ifx reading.valid then 1 else 0)}
+    return HostRecordValue("LocalDateTime", fields[0:8])
+}
+
+#scope_export
+// Dispatches one std/date_time call. Both functions take no arguments and
+// borrow the caller's field slots only while the call is answered.
+DateTimeHostCall :: (module: string, function: string,
+    arguments: *HostValue, count: s32, result: *HostValue, fields: []HostField) -> s32 {
+    if !DateTimeHostProvides(module, function) || count != 0 { return 0 }
+    if function == "UnixNowHost" {
+        result.* = HostScalar("s64", DateTimeHostUnixNow())
+        return 1
+    }
+    result.* = DateTimeHostValue(DateTimeHostLocalNow(), fields)
+    return 1
+}

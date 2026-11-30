@@ -17,6 +17,7 @@
 #import "bundle_media"
 #import "app_files"
 #import "app_local"
+#import "bundle_date_time_host"
 #import "app_local_storage"
 #import "app_context_host"
 #import "bundle_app"
@@ -65,6 +66,7 @@ PlayerReadlink :: (path: *u8, output: *u8, count: u64) -> s64 #foreign libc "rea
 Name :: struct { bytes: [128]u8 }
 Player :: struct {
     editor_fields: [5]HostField
+    date_fields: [8]HostField
     fields: [14]HostField
     names: [29]Name
     // A raw bundle has no UI session; this one receives the window's ordered
@@ -165,6 +167,8 @@ PlayerAudioAllowed :: (path: string) -> bool {
 
 Supported :: (module: string, function: string) -> bool {
     if Native.Provides(module, function) { return true }
+    // A checked bundle's std/date_time import answers the same wall clock.
+    if DateTimeHostProvides(module, function) { return true }
     if ModuleName(module, "clock") { return function == "ClockMillisecondsHost" }
     // App-context services from a UI-loop bundle are answered by the same
     // local document provider hosted apps receive.
@@ -258,6 +262,9 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
     result.kind = HostVoid
     if Native.Provides(module, function) {
         return Native.Call(*player.guest, module, function, args, count, result)
+    }
+    if DateTimeHostProvides(module, function) {
+        return DateTimeHostCall(module, function, args, count, result, player.date_fields[:])
     }
     if ModuleName(module, "app_context") {
         if function == "AppIdentityHost" {

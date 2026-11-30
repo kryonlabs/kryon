@@ -16,7 +16,14 @@ Desktop :: #import "desktop_window";
 #import "app_files"
 #import "app_protocol"
 #import "desktop_app_storage"
+#import "std/format"
 #import "std/vec"
+#import "bundle_date_time_host"
+#import "bundle_time"
+#import "byte_text_linux"
+#import "c_string"
+#import "system_clipboard"
+Reading :: #import "std/date_time_types";
 Timer :: #import "std/timer_linux";
 #if OS == .LINUX {
     Service :: #import "service_linux";
@@ -208,6 +215,25 @@ native_documents: AppFiles;
 native_read_values: Vec(string);
 native_identity_rejected: bool;
 
+// The native ABI returns string views without copying their bytes, so any
+// text an executable may keep must stay valid for the process. Take ownership
+// of the detached text, sharing one retained copy of identical answers.
+#scope_file
+RetainAnswerText :: (text: string) -> string {
+    if text.count == 0 { return "" }
+    for saved: native_read_values {
+        if text == saved {
+            AppFileFree(text)
+            return saved
+        }
+    }
+    if !VecPush(native_read_values, text) {
+        AppFileFree(text)
+        return ""
+    }
+    return text
+}
+
 #scope_file
 NativeDocumentsOpen :: () -> bool {
     if native_identity_rejected { return false }
@@ -247,18 +273,9 @@ DocumentReadHost :: (name: string) -> string {
     // Retain immutable bytes for the process, sharing identical results.
     value := AppFileRead(*native_documents, name)
     if value == "" { return value }
-    for saved: native_read_values {
-        if value == saved {
-            AppFileFree(value)
-            return saved
-        }
-    }
-    if !VecPush(native_read_values, value) {
-        AppFileFree(value)
-        native_documents.status = DOCUMENT_ERROR
-        return ""
-    }
-    return value
+    answer := RetainAnswerText(value)
+    if answer == "" { native_documents.status = DOCUMENT_ERROR }
+    return answer
 }
 
 #program_export
@@ -288,4 +305,165 @@ ReadStoreHost :: (name: string, output: []u8) -> s32 {
 #program_export
 WriteStoreHost :: (name: string, value: string) -> bool {
     return DocumentWriteHost(name, value)
+}
+
+// --- Portable std/date_time and app_context time services (bundle_time) ---
+
+// The exact std/date_time host pair the native compiler leaves undefined:
+// seconds since the epoch, and the machine's local civil reading.
+#program_export
+UnixNowHost :: () -> s64 {
+    return DateTimeHostUnixNow()
+}
+
+#program_export
+LocalNowHost :: () -> Reading.LocalDateTime {
+    return DateTimeHostLocalNow()
+}
+
+// The app_context wall clock and zone offset, answered exactly as the
+// player's local provider answers them.
+#program_export
+AppNowHost :: () -> float64 {
+    return DateTimeHostAppNow()
+}
+
+#program_export
+AppLocalOffsetHost :: () -> s32 {
+    return DateTimeHostLocalOffset()
+}
+
+// Copies text. A timed clear belongs to a harness that supplies one, so
+// this host refuses those the same way the player's local provider does.
+#program_export
+ClipboardCopyHost :: (value: string, clear_seconds: s32) -> bool {
+    if clear_seconds != 0 { return false }
+    return SystemClipboardSet(value)
+}
+
+// --- std/guest_clock answers (qualified project imports are not builtins) ---
+
+// Nanoseconds from an arbitrary start; never goes backwards.
+#program_export
+MonotonicNanosecondsHost :: () -> s64 {
+    return Timer.MonotonicNanoseconds()
+}
+
+// Milliseconds since 1970-01-01 UTC.
+#program_export
+WallMillisecondsHost :: () -> s64 {
+    return BundleUnixMilliseconds()
+}
+
+#if OS == .LINUX {
+    // std/guest_process services the native compiler does not lower (only
+    // argc and argv are builtins): the same answers std/guest_host gives
+    // the player's bundles, straight from libc.
+    libc :: #system_library "libc";
+    GuestProcessId :: () -> s32 #foreign libc "getpid";
+    GuestPageSize :: () -> s32 #foreign libc "getpagesize";
+    GuestConfiguration :: (name: s32) -> isize #foreign libc "sysconf";
+    GuestSignal :: (process_id: s32, signal: s32) -> s32 #foreign libc "kill";
+    GuestShell :: (command: *u8) -> s32 #foreign libc "system";
+    GuestClockTicksName :: 2;
+    GuestEnvironment :: #import "std/environment_linux";
+
+    #program_export
+    EnvironmentHost :: (name: string) -> string {
+        return GuestEnvironment.EnvironmentText(name)
+    }
+
+    #program_export
+    ProcessIdHost :: () -> s32 {
+        return GuestProcessId()
+    }
+
+    #program_export
+    ClockTicksHost :: () -> s64 {
+        return cast(s64)GuestConfiguration(GuestClockTicksName)
+    }
+
+    #program_export
+    PageSizeHost :: () -> s64 {
+        return cast(s64)GuestPageSize()
+    }
+
+    #program_export
+    SendSignalHost :: (process_id: s32, signal: s32) -> bool {
+        return GuestSignal(process_id, signal) == 0
+    }
+
+    #program_export
+    RunShellHost :: (command: string) -> s32 {
+        shell: Vec(u8)
+        if command.count >= 2147483647 || !VecResize(shell, command.count + 1) { return -1 }
+        copied := CopyCString(command, shell[:])
+        status := ifx copied then GuestShell(*shell[0]) else -1
+        VecFree(shell)
+        return status
+    }
+
+    // std/guest_files answers for qualified project imports, the same
+    // behaviour the player's guest host gives bundles, except that returned
+    // string views are retained for the process here because the native ABI
+    // hands them to the executable without copying. Identical answers share
+    // one retained copy.
+    GuestFileText :: #import "file";
+    GuestFilePaths :: #import "file_linux";
+    GuestFileTree :: #import "file_tree_linux";
+
+    // The size, -1 when missing and -2 for a directory.
+    #program_export
+    FileStatusHost :: (path: string) -> s64 {
+        info := GuestFileTree.PathStatus(path)
+        value := info.size
+        if info.kind == .Missing { value = -1 }
+        else if info.kind == .Directory { value = -2 }
+        return value
+    }
+
+    #program_export
+    FileReadHost :: (path: string) -> string {
+        text, ok := GuestFileText.ReadEntireFile(path)
+        if !ok { return "" }
+        return RetainAnswerText(text)
+    }
+
+    #program_export
+    FileWriteHost :: (path: string, data: string) -> bool {
+        return GuestFileText.WriteEntireFile(path, data)
+    }
+
+    #program_export
+    FileRemoveHost :: (path: string) -> bool {
+        return GuestFilePaths.RemoveFile(path)
+    }
+
+    #program_export
+    FileRenameHost :: (source: string, destination: string) -> bool {
+        return GuestFilePaths.RenamePath(source, destination)
+    }
+
+    #program_export
+    DirectoryMakeHost :: (path: string) -> bool {
+        return GuestFilePaths.CreateDirectory(path)
+    }
+
+    #program_export
+    DirectoryListHost :: (path: string) -> string {
+        listing: Vec(u8)
+        cursor := GuestFileTree.OpenDirectory(path)
+        if cursor.valid {
+            while true {
+                entry := GuestFileTree.NextDirectoryEntry(*cursor)
+                if !entry.valid { break }
+                name := TextFromBytes(entry.name[0:entry.name_count])
+                if name == "." || name == ".." { continue }
+                if listing.count > 0 { VecPush(listing, #char "\n") }
+                for byte: name { VecPush(listing, byte) }
+            }
+            unused GuestFileTree.CloseDirectory(*cursor)
+        }
+        return RetainAnswerText(BuilderFinish(listing))
+    }
 }

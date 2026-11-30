@@ -1,0 +1,33 @@
+// The clock probe fixture for the zx-window lane. A standalone App.Run
+// program samples the host's UnixNow and LocalNow once through the portable
+// std/date_time host capabilities and prints them as one machine-readable
+// line before opening its window; the lane compares the line against its own
+// clock samples around the run.
+#import "std/byte_text_linux"
+#import "std/date_parse"
+#import "kryon/app_context"
+Clock :: #import "std/guest_clock";
+Time :: #import "std/date_time";
+
+ProbeClock :: () -> bool {
+    unix := Time.UnixNow()
+    local := Time.LocalNow()
+    if !local.valid {
+        print("clock probe: invalid\n")
+        return false
+    }
+    wall := Clock.WallMilliseconds() / 1000
+    monotonic := Clock.MonotonicNanoseconds()
+    app_now := cast(s64)AppNow()
+    civil := DaysFromCivil(local.year, local.month, local.day) * 86400 +
+        cast(s64)(local.hour * 3600 + local.minute * 60 + local.second)
+    local_unix := civil - cast(s64)AppLocalOffset()
+    if monotonic <= 0 || wall < unix || wall > unix + 2 || app_now < unix || app_now > unix + 2 ||
+        local_unix < unix || local_unix > unix + 2 {
+        print("clock probe: inconsistent epoch or local offset\n")
+        return false
+    }
+    print("clock probe: unix=% local=%-%-%T%:%:%\n",
+        unix, local.year, local.month, local.day, local.hour, local.minute, local.second)
+    return true
+}
