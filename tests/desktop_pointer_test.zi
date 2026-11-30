@@ -3,6 +3,8 @@ Desktop :: #import "desktop_runtime";
 sdl :: #system_library "SDL2";
 Delay :: (ms: u32) #foreign sdl "SDL_Delay";
 WindowPosition :: (window: *void, x: *s32, y: *s32) #foreign sdl "SDL_GetWindowPosition";
+WindowID :: (window: *void) -> u32 #foreign sdl "SDL_GetWindowID";
+Push :: (event: *Desktop.Event) -> s32 #foreign sdl "SDL_PushEvent";
 x11 :: #system_library "X11";
 OpenDisplay :: (name: *u8) -> *void #foreign x11 "XOpenDisplay";
 CloseDisplay :: (display: *void) -> s32 #foreign x11 "XCloseDisplay";
@@ -84,6 +86,27 @@ GrabCase :: () -> s32 {
     if !Desktop.PollDesktop() { return 21 }
     pointer = Desktop.PollPointer()
     if pointer.down || !pointer.released { return 22 }
+    if !Desktop.DesktopPointerCanHover() { return 23 }
+    event: Desktop.Event
+    event.window_id = WindowID(Desktop.DesktopWindow())
+    event.which = cast(u32)0xFFFFFFFF
+    event.button = cast(u8)1
+    // Touch down, motion and lift must all suppress hover, as must the idle
+    // sample after lift. A real mouse event restores it without a click.
+    kinds: [3]u32 = .[cast(u32)0x401, cast(u32)0x400, cast(u32)0x402]
+    for at: 0..2 {
+        event.kind = kinds[at]
+        if Push(*event) != 1 || !Desktop.PollDesktop() { return 24 }
+        if Desktop.DesktopPointerCanHover() { return 25 }
+    }
+    if !Desktop.PollDesktop() || Desktop.DesktopPointerCanHover() { return 26 }
+    event.kind = cast(u32)0x400
+    event.which = cast(u32)0
+    event.window_id += 1
+    if Push(*event) != 1 || !Desktop.PollDesktop() { return 27 }
+    if Desktop.DesktopPointerCanHover() { return 28 }
+    event.window_id -= 1
+    if Push(*event) != 1 || !Desktop.PollDesktop() || !Desktop.DesktopPointerCanHover() { return 29 }
     return 0
 }
 

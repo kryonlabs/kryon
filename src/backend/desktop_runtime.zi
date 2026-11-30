@@ -167,6 +167,9 @@ DesktopOrigin :: () -> Vector2 {
 }
 renderer: *void;
 pointer: PointerFrame;
+// SDL_TOUCH_MOUSEID marks mouse events synthesized from a finger. Keep the
+// source separately so PointerFrame and portable host records stay stable.
+desktop_pointer_touch: bool;
 desktop_physical_buttons: u32;
 desktop_physical_sampled: bool;
 // The physical buttons held by a press this window never received.
@@ -546,6 +549,7 @@ OpenDesktopWindow :: (width: s32, height: s32, title_text: string, options: u32)
     desktop_raw_keys = .{}
     desktop_gamepad_keys = .{}
     desktop_input_focused = false
+    desktop_pointer_touch = false
     desktop_input_started = Timer.MonotonicMilliseconds()
     frame_frequency = PerformanceFrequency()
     frame_clock.deadline = cast(u64)0
@@ -1035,6 +1039,9 @@ PollDesktop :: () -> bool {
         // Only this host's window contributes input; never another SDL session.
         if event.kind >= cast(u32)0x300 && event.kind <= cast(u32)0x403 &&
         event.window_id != GetWindowID(window) { continue }
+        if event.kind >= cast(u32)0x400 && event.kind <= cast(u32)0x402 {
+            desktop_pointer_touch = event.which == cast(u32)0xFFFFFFFF
+        }
         if event.kind == cast(u32)0x300 || event.kind == cast(u32)0x301 {
             code := DesktopKeyWithModifiers(event.x,event.y & 65535, DesktopEventScancode(*event))
             if code > 0 && code < 512 && desktop_input_focused {
@@ -1481,6 +1488,13 @@ PollPointer :: () -> PointerFrame {
     // different window. PollDesktop gathers raw `pointer`, never this view.
     if desktop_frame_input.sample.available { return desktop_frame_input.sample.pointer }
     return pointer
+}
+
+// Hover belongs to a real pointer over this window, never a touch-generated
+// mouse sample, including the stationary sample left after a finger lifts.
+#program_export
+DesktopPointerCanHover :: () -> bool {
+    return window != null && !desktop_pointer_touch && GetMouseFocus() == window
 }
 
 // The clipboard snapshot SystemClipboardOpenHost takes, and the text a write
