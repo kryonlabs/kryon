@@ -188,3 +188,8 @@ seconds and `AppLocalOffset` in seconds east of UTC.
 An executable built with `zx2native` uses the native clock capabilities in the
 desktop host registered by `make install-user`. `make zx-window-test` compares
 the clock readings from both routes against the host clock on private Xvfb.
+
+The desktop player also binds direct `kryon/pointer_input` and
+`kryon/secondary_pointer` imports to the same desktop observations used by
+native executables. The `zx-window-test` clock fixture exercises the public
+`pointer_input` import.

@@ -66,6 +66,7 @@ PlayerReadlink :: (path: *u8, output: *u8, count: u64) -> s64 #foreign libc "rea
 Name :: struct { bytes: [128]u8 }
 Player :: struct {
     editor_fields: [5]HostField
+    pointer_fields: [5]HostField
     date_fields: [8]HostField
     fields: [14]HostField
     names: [29]Name
@@ -169,6 +170,8 @@ Supported :: (module: string, function: string) -> bool {
     if Native.Provides(module, function) { return true }
     // A checked bundle's std/date_time import answers the same wall clock.
     if DateTimeHostProvides(module, function) { return true }
+    if ModuleName(module, "pointer_input") { return function == "PollPointer" }
+    if ModuleName(module, "secondary_pointer") { return function == "PollSecondaryPointer" }
     if ModuleName(module, "clock") { return function == "ClockMillisecondsHost" }
     // App-context services from a UI-loop bundle are answered by the same
     // local document provider hosted apps receive.
@@ -260,6 +263,24 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
     function := TextFromCString(function_name)
     if !Supported(module, function) { return 0 }
     result.kind = HostVoid
+    if count == 0 && ModuleName(module, "pointer_input") {
+        pointer := PollPointer()
+        player.pointer_fields[0] = HostField.{HostTextData("x"), HostValue.{.kind = HostReal, .type_name = HostTextData("float32"), .real = cast(float64)pointer.x}}
+        player.pointer_fields[1] = HostField.{HostTextData("y"), HostValue.{.kind = HostReal, .type_name = HostTextData("float32"), .real = cast(float64)pointer.y}}
+        player.pointer_fields[2] = HostField.{HostTextData("down"), HostScalar("bool", cast(s64)pointer.down)}
+        player.pointer_fields[3] = HostField.{HostTextData("pressed"), HostScalar("bool", cast(s64)pointer.pressed)}
+        player.pointer_fields[4] = HostField.{HostTextData("released"), HostScalar("bool", cast(s64)pointer.released)}
+        result.* = HostRecordValue("PointerFrame", player.pointer_fields[:])
+        return 1
+    }
+    if count == 0 && ModuleName(module, "secondary_pointer") {
+        secondary := PollSecondaryPointer()
+        player.pointer_fields[0] = HostField.{HostTextData("down"), HostScalar("bool", cast(s64)secondary.down)}
+        player.pointer_fields[1] = HostField.{HostTextData("pressed"), HostScalar("bool", cast(s64)secondary.pressed)}
+        player.pointer_fields[2] = HostField.{HostTextData("released"), HostScalar("bool", cast(s64)secondary.released)}
+        result.* = HostRecordValue("SecondaryPointerFrame", player.pointer_fields[0:3])
+        return 1
+    }
     if Native.Provides(module, function) {
         return Native.Call(*player.guest, module, function, args, count, result)
     }

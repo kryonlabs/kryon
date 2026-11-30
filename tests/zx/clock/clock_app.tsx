@@ -1,7 +1,7 @@
 import * as App from "kryon/app";
 import { Session } from "kryon/session";
 import { Text } from "kryon/tsx/text";
-import { ProbeClock } from "clock_state";
+import { ProbeClock, ProbePointer } from "clock_state";
 
 function Draw(frame: App.Frame): void {
     const session: Session = {slot: frame.slot, epoch: frame.epoch};
@@ -9,6 +9,6 @@ function Draw(frame: App.Frame): void {
 }
 
 export function main(): s32 {
-    if (!ProbeClock()) { return s32(1); }
+    if (!ProbeClock() || !ProbePointer()) { return s32(1); }
     return App.Run({title: "ZX Clock Probe", width: s32(320), height: s32(160)}, Draw);
 }

@@ -43,6 +43,7 @@ The earlier layout changes also apply:
   executables.
 
 - Expose Unix and local civil time to standalone desktop `App.Run` executables.
+- Bind direct pointer input imports in the desktop ZX player.
 
 - Draw desktop windows, `zx-desktop` and `libkryon-desktop.so` only on the GPU.
   Without a hardware SDL renderer that has render-target textures the window

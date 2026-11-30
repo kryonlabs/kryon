@@ -7,6 +7,7 @@
 #import "std/date_parse"
 #import "kryon/app_context"
 Clock :: #import "std/guest_clock";
+Pointer :: #import "kryon/pointer_input";
 Time :: #import "std/date_time";
 
 ProbeClock :: () -> bool {
@@ -30,4 +31,11 @@ ProbeClock :: () -> bool {
     print("clock probe: unix=% local=%-%-%T%:%:%\n",
         unix, local.year, local.month, local.day, local.hour, local.minute, local.second)
     return true
+}
+
+#program_export
+ProbePointer :: () -> bool {
+    pointer := Pointer.PollPointer()
+    return pointer.x == pointer.x && pointer.y == pointer.y &&
+        !(pointer.pressed && pointer.released)
 }

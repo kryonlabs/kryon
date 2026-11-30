@@ -36,7 +36,7 @@ EMPTY_COLOR :: 0xf8fafc
 
 // The clock probe's machine-readable line and the capability it needs.
 PROBE_MARK :: "clock probe: unix="
-CLOCK_CAPABILITY :: "UnixNowHost"
+CLOCK_CAPABILITY :: "PollPointer"
 CLOCK_ZONE :: "TZ=KRY-5:30"
 CLOCK_OFFSET :: 19800
 
@@ -341,7 +341,7 @@ CheckClock :: (display: *PrivateDisplay, folder: string, ziran: string, zx2nativ
         return Fail("clock_app.tsx does not bundle; see clock-bundle.log")
     }
     // With no host library registered, zx2native must stop at the gap naming
-    // the clock capability instead of inventing a time.
+    // the first required capability, PollPointer.
     if !CheckHostGap(zx2native, bundle, empty, Path(folder, "clock-gap.elf"),
         Path(folder, "clock-gap.log"), CLOCK_CAPABILITY) { return 1 }
     executable := Path(folder, "clock.elf")
