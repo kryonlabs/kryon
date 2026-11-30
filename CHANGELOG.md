@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Draw square GPU borders with exact pixel coverage instead of rounded-arc tessellation, keeping thin and translucent cell grids responsive while preserving antialiasing.
+
 - Share durable per-app documents between desktop ZX bundles and `zx2native`
   executables.
 

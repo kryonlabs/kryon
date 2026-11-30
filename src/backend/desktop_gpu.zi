@@ -925,6 +925,43 @@ DesktopGpuDrawRoundedRect :: (bounds: Rectangle, radius: float32, color: Color,
     PushRoundedFill(Rectangle.{x0, y0, w, h}, r, c)
 }
 
+// Exact rectangular stroke coverage on the device pixel grid. At most seven
+// intervals per axis handles fractional edges and thin strokes without
+// overlapping translucent corners, trigonometry or rounded-arc tessellation.
+PushSquareOutline :: (x: float32,y: float32,w: float32,h: float32,half: float32,color: Color) {
+    left:=x-half; top:=y-half; right:=x+w+half; bottom:=y+h+half
+    il:=x+half; it:=y+half; ir:=x+w-half; ib:=y+h-half
+    xs:=float32.[cast(float32)FloorInteger(left),cast(float32)CeilInteger(left),
+        cast(float32)FloorInteger(il),cast(float32)CeilInteger(il),
+        cast(float32)FloorInteger(ir),cast(float32)CeilInteger(ir),
+        cast(float32)FloorInteger(right),cast(float32)CeilInteger(right)]
+    ys:=float32.[cast(float32)FloorInteger(top),cast(float32)CeilInteger(top),
+        cast(float32)FloorInteger(it),cast(float32)CeilInteger(it),
+        cast(float32)FloorInteger(ib),cast(float32)CeilInteger(ib),
+        cast(float32)FloorInteger(bottom),cast(float32)CeilInteger(bottom)]
+    // Thin rectangles can put the inner edges in reverse order.
+    for i: cast(s32)1..7 { j:=i; while j>0 && xs[j]<xs[j-1] { t:=xs[j]; xs[j]=xs[j-1]; xs[j-1]=t; j-=1 } }
+    for i: cast(s32)1..7 { j:=i; while j>0 && ys[j]<ys[j-1] { t:=ys[j]; ys[j]=ys[j-1]; ys[j-1]=t; j-=1 } }
+    for row: cast(s32)0..6 { for col: cast(s32)0..6 {
+        a:=xs[col]; b:=xs[col+1]; c:=ys[row]; d:=ys[row+1]
+        if b<=a || d<=c { continue }
+        ox:=(ifx right<b then right else b)-(ifx left>a then left else a)
+        oy:=(ifx bottom<d then bottom else d)-(ifx top>c then top else c)
+        ix:=(ifx ir<b then ir else b)-(ifx il>a then il else a)
+        iy:=(ifx ib<d then ib else d)-(ifx it>c then it else c)
+        if ox<=0.0 || oy<=0.0 { continue }
+        if ix<0.0 { ix=0.0 }; if iy<0.0 { iy=0.0 }
+        coverage:=(ox*oy-ix*iy)/((b-a)*(d-c))
+        if coverage<=0.0 { continue }
+        ink:=color
+        ink.r=cast(u8)(cast(float32)ink.r*coverage+0.5)
+        ink.g=cast(u8)(cast(float32)ink.g*coverage+0.5)
+        ink.b=cast(u8)(cast(float32)ink.b*coverage+0.5)
+        ink.a=cast(u8)(cast(float32)ink.a*coverage+0.5)
+        PushSolidQuad(a,c,b,d,ink)
+    } }
+}
+
 DesktopGpuDrawRoundedOutline :: (bounds: Rectangle, radius: float32, line_width: float32,
     color: Color, scale: float64, offset_x: float64, offset_y: float64) {
     if !gpu_active || bounds.width <= 0.0 || bounds.height <= 0.0 || line_width <= 0.0 ||
@@ -941,6 +978,10 @@ DesktopGpuDrawRoundedOutline :: (bounds: Rectangle, radius: float32, line_width:
     if r < 0.0 { r = 0.0 }
     if r > w * 0.5 { r = w * 0.5 }
     if r > h * 0.5 { r = h * 0.5 }
+    if r == 0.0 {
+        PushSquareOutline(x0,y0,w,h,half,c)
+        return
+    }
     device := Rectangle.{x0, y0, w, h}
     outer := RoundedInset(device, -half)
     if w <= lw || h <= lw {
