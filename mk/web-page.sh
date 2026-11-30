@@ -37,7 +37,12 @@ mkdir -p build
 manifest=$(mktemp build/kryon-web-page-manifest.XXXXXX)
 trap 'rm -f "$manifest"' EXIT HUP INT TERM
 tab=$(printf '\t')
+newline='
+'
 for entry in "$@"; do
+    case $entry in
+        *"$tab"*|*"$newline"*) echo "web-page: asset paths must not contain tabs or newlines" >&2; exit 1 ;;
+    esac
     case $entry in
         *@*) source=${entry%@*}; mount=${entry##*@} ;;
         *) echo "web-page: $entry is not SOURCE@MOUNT" >&2; exit 1 ;;
@@ -46,13 +51,14 @@ for entry in "$@"; do
         /*) ;;
         *) echo "web-page: $mount must be an absolute path" >&2; exit 1 ;;
     esac
-    case $mount in
-        *[!A-Za-z0-9._/-]*) echo "web-page: $mount may hold only letters, digits and . _ / -" >&2; exit 1 ;;
-    esac
     if [ "$mount" != / ]; then
         mount=${mount%/}
     fi
     if [ -f "$source" ]; then
+        if [ "$mount" = / ]; then
+            echo "web-page: $source needs a file mount" >&2
+            exit 1
+        fi
         printf '%s%s%s\n' "$source" "$tab" "$mount" >> "$manifest"
     elif [ -d "$source" ]; then
         source=${source%/}
@@ -81,13 +87,14 @@ cat "$simd128"
 printf '\n</script>\n<script type="text/plain" id="kryon-module-baseline">\n'
 cat "$baseline"
 printf '\n</script>\n'
-seen_mounts=
+seen_mounts=$newline
 while IFS="$tab" read -r source mount || [ -n "$source" ]; do
-    case ",$seen_mounts," in
-        *,"$mount",*) continue ;;
+    case $seen_mounts in
+        *"$newline$mount$newline"*) continue ;;
     esac
-    seen_mounts="$seen_mounts,$mount"
-    printf '<script type="text/plain" class="kryon-file" data-mount="%s">' "$mount"
+    seen_mounts="$seen_mounts$mount$newline"
+    escaped_mount=$(printf '%s' "$mount" | sed 's/&/\&amp;/g; s/"/\&quot;/g; s/</\&lt;/g; s/>/\&gt;/g')
+    printf '<script type="text/plain" class="kryon-file" data-mount="%s">' "$escaped_mount"
     base64 < "$source" | tr -d '\n'
     printf '</script>\n'
 done < "$manifest"

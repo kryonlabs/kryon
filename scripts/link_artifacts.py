@@ -1,4 +1,4 @@
-"""Link a native profile's verified package artifacts before system libraries."""
+"""Link a C99 profile's verified package artifacts."""
 import argparse
 import importlib.util
 import os
@@ -11,6 +11,19 @@ from renderer_artifact import renderer_link, renderer_metadata
 
 
 MARKER = '--kryon-artifact-libraries'
+
+
+def link_page(command, preloads, shell, modules, assets, *, project, env):
+    simd = modules / 'simd128.js'
+    baseline = modules / 'baseline.js'
+    for output, extra in ((simd, ['-msimd128']), (baseline, [])):
+        result = subprocess.run([*command, *extra, '-o', str(output)], cwd=project, env=env)
+        if result.returncode:
+            return result.returncode
+    packer = Path(__file__).resolve().parents[1] / 'mk/web-page.sh'
+    with (modules / 'page.html').open('wb') as page:
+        return subprocess.run(['sh', packer, shell, simd, baseline, *preloads, *assets],
+                              cwd=project, env=env, stdout=page).returncode
 
 
 def link(args):
@@ -34,17 +47,41 @@ def link(args):
     # must not alter dependency artifact identities or their build outputs,
     # and the generated C already contains the selected code at link time.
     env.pop('KRYON_TEST_DRIVER', None)
+    web_page = getattr(args, 'web_page', None)
     flags = []
+    preloads = []
     for selection in selections:
         artifact = artifacts.request(selection, args.platform, project=args.project,
                                      ziran=args.toolchain / 'build/bin/ziran', env=env)
         if 'renderer.json' in artifact.rows:
-            flags.extend(renderer_link(renderer_metadata(artifact)))
+            meta = renderer_metadata(artifact)
+            flags.extend(renderer_link(meta, preloads=not web_page))
+            if web_page:
+                preloads.extend(item['path'] + '@' + item['mount'] for item in meta['preload_files'])
         else:
-            flags.extend(artifact.link_flags(env=env))
+            artifact_flags = artifact.link_flags(env=env)
+            if web_page:
+                # The shared consumer resolves embed rows (including dependency
+                # rows) to verified files. The HTML carries them once for both
+                # WebAssembly variants, with no Emscripten data sidecar.
+                tokens = iter(artifact_flags)
+                for flag in tokens:
+                    if flag == '--embed-file':
+                        entry = next(tokens, None)
+                        if entry is None:
+                            raise ValueError('artifact --embed-file needs SOURCE@MOUNT')
+                        preloads.append(entry)
+                    elif flag == '--preload-file' or flag.startswith('--preload-file='):
+                        raise ValueError('use an artifact embed row to preload a file into a Canvas page')
+                    else:
+                        flags.append(flag)
+            else:
+                flags.extend(artifact_flags)
     index = command.index(MARKER)
-    return subprocess.run([*command[:index], *flags, *command[index + 1:]],
-                          cwd=args.project, env=env).returncode
+    command = [*command[:index], *flags, *command[index + 1:]]
+    if web_page:
+        return link_page(command, preloads, *web_page, args.web_asset, project=args.project, env=env)
+    return subprocess.run(command, cwd=args.project, env=env).returncode
 
 
 def main():
@@ -53,6 +90,8 @@ def main():
     parser.add_argument('--project', type=Path, required=True)
     parser.add_argument('--platform', required=True)
     parser.add_argument('--artifacts', required=True)
+    parser.add_argument('--web-page', nargs=2, type=Path, metavar=('SHELL', 'MODULE_DIR'))
+    parser.add_argument('--web-asset', action='append', default=[])
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:

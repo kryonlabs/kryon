@@ -256,8 +256,8 @@ non-regular file. Browser profiles reject the setting instead of silently
 omitting it. `library` remains the existing system-library escape hatch and
 should be avoided by reproducible applications.
 
-Native `c99` profiles can instead request dependency-owned foreign support
-with `native_artifacts` and an explicit `native_platform`:
+`c99` profiles for desktop, terminal and canvas can request dependency-owned
+foreign support with `native_artifacts` and an explicit `native_platform`.
 
 ```toml
 [tool.kryon.profiles.desktop]
@@ -280,10 +280,27 @@ Kryon's renderer metadata or a provider's ordered `link.txt` supplies its
 archives and prerequisite/system link arguments. These appear after the
 application objects and before the profile's existing system libraries.
 Provider failures, malformed metadata and digest mismatches fail the build;
-the existing executable is replaced only after the complete link succeeds.
-These options require a native `c99` profile; browser, Android and portable
-profiles use their existing target-specific packaging paths. Compile options
-and application asset packaging remain the selected profile's responsibility.
+the previous build is replaced only after the complete link succeeds.
+
+For a browser profile such as `portable_web`, select artifacts built for
+Emscripten.
+
+```toml
+[tool.kryon.profiles.portable_web]
+backend = "canvas"
+codegen = "c99"
+native_artifacts = "kryon:renderer-web"
+native_platform = "emscripten-wasm32-emscripten"
+```
+
+Kryon applies the artifact linker inputs to both browser builds. Files declared
+in `link.txt` embed rows or renderer `preload_files` are available at their
+specified mount paths before the app starts. If files share a mount path, the
+first selected package file takes precedence over later package or project
+files. The self-contained HTML can run in Kryon Preview. Android and ZX profiles
+use their own packaging paths.
+Compile options and application asset packaging remain the selected profile's
+responsibility.
 
 ```toml
 [tool.kryon]

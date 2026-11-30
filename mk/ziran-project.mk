@@ -241,10 +241,7 @@ endif
 
 ifneq ($(strip $(PROJECT_NATIVE_ARTIFACTS)),)
 ifneq ($(PROJECT_CODEGEN),c99)
-$(error native artifacts require a native c99 profile)
-endif
-ifneq ($(BROWSER_BACKEND),)
-$(error native artifacts require a native c99 profile)
+$(error native artifacts require a c99 profile)
 endif
 ifeq ($(strip $(PROJECT_NATIVE_PLATFORM)),)
 $(error native artifacts require an explicit native_platform)
@@ -253,7 +250,7 @@ endif
 HOST_DEPS += native-artifact-content
 PROJECT_ARTIFACT_LINK = python3 "$(KRYON_DIR)/scripts/link_artifacts.py" \
 	--toolchain "$(ZIRAN_DIR)" --project "$(CURDIR)" \
-	--platform "$(PROJECT_NATIVE_PLATFORM)" --artifacts "$(PROJECT_NATIVE_ARTIFACTS)" --
+	--platform "$(PROJECT_NATIVE_PLATFORM)" --artifacts "$(PROJECT_NATIVE_ARTIFACTS)"
 PROJECT_ARTIFACT_LIBS := --kryon-artifact-libraries
 endif
 
@@ -359,10 +356,19 @@ $(GEN_DIR)/compile_commands.json: $(C_STAMP) $(ZIRAN)
 # without it. mk/web-page.sh adds the loader that starts the one the
 # browser validates, and carries the font once for both.
 # Deep app frames share the portable renderer suspension stack budget.
-WEB_LINK = EM_CACHE=$(EM_CACHE) $(EMCC) -O2 -I$(ZIRAN_DIR)/include -iquote $(C_DIR) \
-	$(C_DIR)/*.c $(WEB_LIBS) \
+WEB_LINK = $(EMCC) -O2 -I$(ZIRAN_DIR)/include -iquote $(C_DIR) \
+	$(C_DIR)/*.c $(WEB_LIBS) $(PROJECT_ARTIFACT_LIBS) $$runtime \
 	-sASYNCIFY -sASYNCIFY_STACK_SIZE=1048576 -sSINGLE_FILE=1 -sEXIT_RUNTIME=1 -sENVIRONMENT=web -sSTACK_SIZE=8388608 \
 	-sALLOW_MEMORY_GROWTH=1
+ifneq ($(PROJECT_ARTIFACT_LINK),)
+WEB_BUILD = EM_CACHE="$(EM_CACHE)" $(PROJECT_ARTIFACT_LINK) --web-page "$(PAGE_SHELL)" "$$modules" \
+	$(foreach entry,$(WEB_PAGE_EMBED_ARGS),--web-asset "$(entry)") -- $(WEB_LINK)
+else
+WEB_BUILD = EM_CACHE="$(EM_CACHE)" $(WEB_LINK) -msimd128 -o "$$modules/simd128.js" && \
+	EM_CACHE="$(EM_CACHE)" $(WEB_LINK) -o "$$modules/baseline.js" && \
+	sh $(KRYON_DIR)/mk/web-page.sh "$(PAGE_SHELL)" "$$modules/simd128.js" "$$modules/baseline.js" \
+		$(WEB_PAGE_EMBED_ARGS) > "$$modules/page.html"
+endif
 
 # Normalize output modes on the open descriptor: restricted builds may
 # deny path chmod and timestamp syscalls, and a restrictive umask must not
@@ -376,17 +382,14 @@ ifneq ($(BROWSER_BACKEND),)
 		fi; \
 		modules=$$(mktemp -d $(PROJECT_BUILD_DIR)/$(PROJECT_NAME).XXXXXX); \
 		trap 'rm -rf "$$modules"' EXIT; \
-		$(WEB_LINK) $$runtime -msimd128 -o "$$modules/simd128.js" && \
-		$(WEB_LINK) $$runtime -o "$$modules/baseline.js" && \
-		sh $(KRYON_DIR)/mk/web-page.sh $(PAGE_SHELL) "$$modules/simd128.js" "$$modules/baseline.js" \
-				$(WEB_PAGE_EMBED_ARGS) > "$$modules/page.html" && \
+		$(WEB_BUILD) && \
 		$(KRYON_BUILD_HELPER) mode 644 "$$modules/page.html" && \
 		mv "$$modules/page.html" $@
 
 else
 	@temporary=$$(mktemp $(PROJECT_BUILD_DIR)/$(PROJECT_NAME).XXXXXX.html); \
 		trap 'rm -f "$$temporary"' EXIT; \
-		$(PROJECT_ARTIFACT_LINK) $(CC) -std=c99 -pedantic-errors $(HOST_CFLAGS) -O2 -ffunction-sections -fdata-sections \
+		$(if $(PROJECT_ARTIFACT_LINK),$(PROJECT_ARTIFACT_LINK) --) $(CC) -std=c99 -pedantic-errors $(HOST_CFLAGS) -O2 -ffunction-sections -fdata-sections \
 		-I$(ZIRAN_DIR)/include -I$(C_DIR) $(C_DIR)/*.c \
 		-Wl,--gc-sections $(PROJECT_ARTIFACT_LIBS) $(HOST_LIBS) $(LDLIBS) -lm -o "$$temporary" && \
 		$(KRYON_BUILD_HELPER) mode 755 "$$temporary" && \

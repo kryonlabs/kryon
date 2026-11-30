@@ -426,8 +426,8 @@ ParseProject :: (options: string, name: string, entry: string) -> ProjectConfig 
                 return config
             }
             if profile.codegen != "" && profile.codegen != "c99" ||
-            browser || profile.backend == "android" {
-                config.error = "native artifacts require a native c99 profile"
+            profile.backend == "android" {
+                config.error = "native artifacts require a desktop, terminal or canvas c99 profile"
                 return config
             }
         }
