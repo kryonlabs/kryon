@@ -4,6 +4,7 @@
 #import "app_context_host"
 #import "app_protocol"
 #import "app_local"
+#import "app_local_storage"
 #import "app_files"
 #import "hosted_app"
 #import "hosted_values"
@@ -38,40 +39,6 @@ BundleApp :: struct {
     failed: bool
     error: string
 }
-app_c :: #system_library "c";
-BundleEnvironment :: (name: *u8) -> *u8 #foreign app_c "getenv";
-
-BundleAppEnvironment :: (name: string) -> string {
-    key: [64]u8
-    if !CopyCString(name, key[:]) { return "" }
-    value := BundleEnvironment(*key[0])
-    return ifx value == null then "" else TextFromCString(value)
-}
-
-BundleAppDataRoot :: () -> string {
-    value := BundleAppEnvironment("KRYON_APP_DATA")
-    suffix := ""
-    if value == "" {
-        value = BundleAppEnvironment("XDG_DATA_HOME")
-        suffix = "/kryon/apps"
-    }
-    if value == "" {
-        #if #defined(_WIN32) {
-            value = BundleAppEnvironment("LOCALAPPDATA")
-        } else {
-            value = BundleAppEnvironment("HOME")
-            suffix = "/.local/share/kryon/apps"
-        }
-    }
-    if value == "" { return "" }
-    bytes: Vec(u8)
-    for byte: value {
-        unused VecPush(bytes, ifx byte == cast(u8)92 then cast(u8)47 else byte)
-    }
-    BuilderPrint(*bytes, "%", suffix)
-    return BuilderFinish(bytes)
-}
-
 // Widget callbacks are scoped by Begin/End around one synchronous frame.
 bundle_drawing_app: *BundleApp;
 bundle_frame_paths: Vec(string);

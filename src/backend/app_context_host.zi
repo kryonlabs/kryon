@@ -136,21 +136,6 @@ AppModule :: (module: string) -> bool {
     return ModuleName(module, "app_context")
 }
 
-AppIdValid :: (id: string) -> bool {
-    if id.count == 0 || id.count >= 128 || id == "." || id == ".." {
-        return false
-    }
-    for index: 0..id.count - 1 {
-        byte := id[index]
-        if !((byte >= cast(u8)97 && byte <= cast(u8)122) ||
-            (byte >= cast(u8)48 && byte <= cast(u8)57) ||
-            byte == cast(u8)46 || byte == cast(u8)45 || byte == cast(u8)95) {
-            return false
-        }
-    }
-    return true
-}
-
 AppCoreFunction :: (name: string) -> bool {
     return name == "AppModeHost" || name == "AppIdentityHost" ||
     name == "AppDescribeHost" || name == "AppSupportsHost" ||

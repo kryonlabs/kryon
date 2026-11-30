@@ -9,3 +9,17 @@ APP_PROTOCOL :: 0x41505031
 DOCUMENT_ERROR :: -1
 DOCUMENT_MISSING :: 0
 DOCUMENT_READY :: 1
+
+AppIdValid :: (id: string) -> bool {
+    if id.count == 0 || id.count >= 128 || id == "." || id == ".." {
+        return false
+    }
+    for byte: id {
+        if !((byte >= cast(u8)97 && byte <= cast(u8)122) ||
+            (byte >= cast(u8)48 && byte <= cast(u8)57) ||
+            byte == cast(u8)46 || byte == cast(u8)45 || byte == cast(u8)95) {
+            return false
+        }
+    }
+    return true
+}

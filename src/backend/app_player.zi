@@ -9,6 +9,7 @@
 // Register decoding for picture cursors requested by hosted widgets.
 #import "cursor_picture"
 #import "app_files"
+#import "app_local_storage"
 #import "std/byte_text_linux"
 #import "std/c_string"
 #import "std/vec"

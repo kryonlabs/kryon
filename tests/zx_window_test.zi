@@ -6,6 +6,8 @@
 // "Window" in an empty frame's colour, which closes with status 0 on a window
 // manager's close request. With no host library registered, zx2native stops
 // at the gap that names the capability and writes nothing.
+// An App.Run bundle writes documents from a linked executable, updates them
+// through Ziran Run and reads them back from the renamed executable.
 //
 // Run from the Kryon root after make zx-player zx-window-host, never against
 // the live desktop, with an absolute work folder, the player, the host
@@ -62,6 +64,19 @@ Run :: (command: []string, extra: []string, log: string) -> s32 {
     options: ProcessOptions = .{.arguments = command, .environment = extra, .output_path = log, .merge_error = true}
     if !RunProcess(options, *finished) { return -1 }
     return finished.code
+}
+
+CheckHostGap :: (zx2native: string, bundle: string, registry: string, output: string,
+    log: string, capability: string) -> bool {
+    lower: [4]string = .[zx2native, "-o", output, bundle]
+    unlinked: [1]string = .[Setting("ZIRAN_HOST_PATH", registry)]
+    if Run(lower[:], unlinked[:], log) != 0 && !PathExists(output) {
+        diagnostic, read := ReadEntireFile(log)
+        if read && TextContains(diagnostic, "assembly.gap.machine-host") &&
+            TextContains(diagnostic, capability) { return true }
+    }
+    print("zx window: unregistered bundle did not stop at the gap naming %, see %\n", capability, log)
+    return false
 }
 
 // Waits for the run's window, checks its title, size and colour, asks it to
@@ -167,6 +182,69 @@ CheckUiWindow :: (display: *PrivateDisplay, app: *ProcessRun, route: string) -> 
     return status
 }
 
+CheckPersistenceLaunch :: (display: *PrivateDisplay, command: []string, environment: []string,
+    log: string, namespace: string, expected: string) -> bool {
+    app := StartOnDisplay(display, command, environment, "", log)
+    if !app.started || CheckUiWindow(display, *app, log) != 0 {
+        print("zx window: persistence launch failed, see %\n", log)
+        return false
+    }
+    state, state_ok := ReadEntireFile(Path(namespace, "state.txt"))
+    detail, detail_ok := ReadEntireFile(Path(namespace, "notes/detail.txt"))
+    if !state_ok || state != expected || !detail_ok || detail != "a second document\n" {
+        print("zx window: % did not leave the expected documents under %\n", log, namespace)
+        return false
+    }
+    return true
+}
+
+CheckPersistence :: (display: *PrivateDisplay, folder: string, ziran: string, zx2native: string,
+    hosts: string, empty: string) -> s32 {
+    bundle := Path(folder, "persistence.zx")
+    build: [12]string = .[ziran, "bundle", "--project", "--root", "tests/zx/persistence",
+        "--module-path", "tests/zx/persistence", "--entry", "persistence_app:main", "-o", bundle,
+        "tests/zx/persistence/persistence_app.tsx"]
+    none: [0]string
+    if Run(build[:], none[:], Path(folder, "persistence-bundle.log")) != 0 {
+        return Fail("persistence_app.tsx does not bundle; see persistence-bundle.log")
+    }
+    if !CheckHostGap(zx2native, bundle, empty, Path(folder, "persistence-gap.elf"),
+        Path(folder, "persistence-gap.log"), "AppIdentityHost") { return 1 }
+    executable := Path(folder, "persistence.elf")
+    lower: [4]string = .[zx2native, "-o", executable, bundle]
+    linked: [1]string = .[Setting("ZIRAN_HOST_PATH", hosts)]
+    if Run(lower[:], linked[:], Path(folder, "persistence-elf.log")) != 0 {
+        return Fail("zx2native did not link the persistence bundle; see persistence-elf.log")
+    }
+
+    xdg := Path(folder, "xdg")
+    root := Path(xdg, "kryon/apps")
+    namespace := Path(root, "org.kryon.zx.persistence.test")
+    if PathExists(root) { return Fail("persistence test requires a fresh data root") }
+
+    // Use the default XDG path for the original executable. The player and
+    // renamed executable must see the same files via the explicit root.
+    native_env: [2]string = .[Setting("XDG_DATA_HOME", xdg), Setting("KRYON_APP_DATA", "")]
+    direct: [1]string = .[executable]
+    if !CheckPersistenceLaunch(display, direct[:], native_env[:],
+        Path(folder, "persistence-write.log"), namespace, "written by native") { return 1 }
+
+    native_env[0] = Setting("XDG_DATA_HOME", Path(folder, "other-xdg"))
+    native_env[1] = Setting("KRYON_APP_DATA", root)
+    player_env: [4]string = .[Setting("ZIRAN_HOST_PATH", hosts), Setting("ZIRAN_NATIVE_CACHE", Path(folder, "native")),
+        native_env[0], native_env[1]]
+    run: [5]string = .[ziran, "run", "--backend", "native", bundle]
+    if !CheckPersistenceLaunch(display, run[:], player_env[:],
+        Path(folder, "persistence-player.log"), namespace, "updated by player") { return 1 }
+
+    renamed := Path(folder, "final.elf")
+    if !RenameNoReplace(executable, renamed) { return Fail("cannot rename persistence.elf to final.elf") }
+    direct[0] = renamed
+    if !CheckPersistenceLaunch(display, direct[:], native_env[:],
+        Path(folder, "persistence-restart.log"), namespace, "updated by player") { return 1 }
+    return 0
+}
+
 #program_export
 main :: (argc: s32, argv: **u8) -> s32 {
     if argc != 5 { return Fail("usage: zx_window_test FOLDER PLAYER LIBRARY ZX2NATIVE") }
@@ -196,19 +274,11 @@ main :: (argc: s32, argv: **u8) -> s32 {
     if Run(build[:], none[:], Path(folder, "bundle.log")) != 0 { return Fail("window.tsx does not bundle") }
 
     // No registered library defines the capabilities: a named gap, no file.
-    gap := Path(folder, "gap.elf")
-    lower: [4]string = .[zx2native, "-o", gap, bundle]
-    unlinked: [1]string = .[Setting("ZIRAN_HOST_PATH", empty)]
-    gap_log := Path(folder, "gap.log")
-    if Run(lower[:], unlinked[:], gap_log) == 0 { return Fail("zx2native linked window.zx with no host library") }
-    gap_text, read := ReadEntireFile(gap_log)
-    if !read || !TextContains(gap_text, "assembly.gap.machine-host") || !TextContains(gap_text, "ZxWindowOpenHost") ||
-        PathExists(gap) {
-        return Fail("an unlinked window.zx did not stop at the gap naming ZxWindowOpenHost; see gap.log")
-    }
+    if !CheckHostGap(zx2native, bundle, empty, Path(folder, "gap.elf"),
+        Path(folder, "gap.log"), "ZxWindowOpenHost") { return 1 }
     // With the host library registered, the executable links it.
     executable := Path(folder, "window.elf")
-    lower[2] = executable
+    lower: [4]string = .[zx2native, "-o", executable, bundle]
     linked: [1]string = .[Setting("ZIRAN_HOST_PATH", hosts)]
     if Run(lower[:], linked[:], Path(folder, "elf.log")) != 0 { return Fail("zx2native did not lower window.zx; see elf.log") }
 
@@ -269,6 +339,8 @@ main :: (argc: s32, argv: **u8) -> s32 {
         if CheckUiWindow(*display, *hello_run, "hello.elf") != 0 { return 1 }
     }
 
-    print("zx window: window.zx, headless measurement and hello.zx ran natively linking libkryon-desktop.so (SDL2/Cairo) and exited 0; with no host library zx2native named the gap\n")
+    if CheckPersistence(*display, folder, ziran, zx2native, hosts, empty) != 0 { return 1 }
+    print("zx window: native windows and headless measurement passed; zx2native named the missing host capabilities\n")
+    print("zx window: native executable and Ziran Run flushed and reopened two documents under the explicit app ID\n")
     return 0
 }

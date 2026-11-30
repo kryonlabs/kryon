@@ -17,7 +17,10 @@
 #import "bundle_media"
 #import "app_files"
 #import "app_local"
+#import "app_local_storage"
+#import "app_context_host"
 #import "bundle_app"
+#import "desktop_app_storage"
 #import "file"
 #import "media_audio"
 #import "media_audio_host"
@@ -90,9 +93,8 @@ Player :: struct {
     guest_argv: [1]*u8
     // App-context services for a UI-loop bundle that also declares the
     // app_context package: private documents under the app storage root.
+    storage: DesktopAppStorage
     local: AppLocal
-    local_directory: string
-    local_open: bool
 }
 
 Names :: #import "bundle_names";
@@ -122,71 +124,18 @@ DeclaresPackage :: (bundle: *void, package: string) -> bool {
     return false
 }
 
-// Lowercases a program name into app-id characters. Other characters and
-// their runs become one dot; leading and trailing dots disappear.
-AppStorageId :: (name: string) -> string {
-    bytes: Vec(u8)
-    at_dot := true
-    solid := 0
-    for byte: name {
-        lower := byte
-        if byte >= cast(u8)65 && byte <= cast(u8)90 { lower = byte + cast(u8)32 }
-        if (lower >= cast(u8)97 && lower <= cast(u8)122) ||
-        (lower >= cast(u8)48 && lower <= cast(u8)57) ||
-        lower == cast(u8)45 || lower == cast(u8)95 || lower == cast(u8)46 {
-            unused VecPush(bytes, lower)
-            at_dot = lower == cast(u8)46
-            if !at_dot { solid = bytes.count }
-        } else if !at_dot {
-            unused VecPush(bytes, cast(u8)46)
-            at_dot = true
-        }
-    }
-    // A separator run may only leave trailing dots behind.
-    while bytes.count > solid { unused VecPop(bytes) }
-    if bytes.count == 0 || bytes.count >= 128 {
-        VecFree(bytes)
-        return ""
-    }
-    return BuilderFinish(bytes)
-}
-
-// A UI-loop bundle that declares app_context services keeps private
-// documents like hosted apps do: KRYON_APP_DATA, else the XDG or Home kryon
-// apps root, in the folder named after the program title.
-PlayerPrepareLocal :: (player: *Player, bundle: *void, bundle_path: string) -> bool {
-    if player.local_open { return true }
-    root := BundleAppDataRoot()
-    defer { AppFileFree(root) }
-    if root.count == 0 {
-        print("zx: no private document root is available\n")
-        return false
-    }
-    folder := AppStorageId(ProgramTitle())
-    if folder.count == 0 {
-        folder = AppStorageId(ProgramStem(bundle_path))
-    }
-    defer { AppFileFree(folder) }
-    if folder.count == 0 {
-        print("zx: could not name the app document folder\n")
-        return false
-    }
-    bytes: Vec(u8)
-    BuilderPrint(*bytes, "%/%", root, folder)
-    directory := BuilderFinish(bytes)
+PlayerPrepareLocal :: (player: *Player, bundle: *void, bundle_path: string) {
+    player.storage.legacy_id = DesktopAppStorageLegacyId(bundle_path)
     locale := BundleAppEnvironment("LANG")
     if locale.count >= 2 { locale = locale[:2] } else { locale = "en" }
-    if !AppFilesOpen(*player.local.files, directory) {
-        player.local.files = AppFiles.{}
-        print("zx: could not open the app document folder %\n", directory)
-        AppFileFree(directory)
-        return false
-    }
     player.local.bundle = bundle
     player.local.locale = locale
-    player.local_directory = directory
-    player.local_open = true
-    return true
+}
+
+PlayerCloseLocal :: (player: *Player) {
+    DesktopAppStorageClose(*player.storage, *player.local.files)
+    AppFileFree(player.local.read_value)
+    player.local = AppLocal.{}
 }
 
 // The bundle's audio asset reads stay inside its own extracted
@@ -219,7 +168,7 @@ Supported :: (module: string, function: string) -> bool {
     if ModuleName(module, "clock") { return function == "ClockMillisecondsHost" }
     // App-context services from a UI-loop bundle are answered by the same
     // local document provider hosted apps receive.
-    if ModuleName(module, "app_context") { return AppLocalAllows(null, function) }
+    if ModuleName(module, "app_context") { return function == "AppIdentityHost" || AppLocalAllows(null, function) }
     if ModuleName(module, "video") {
         return function == "VideoOpenHost" || function == "VideoPauseHost" || function == "VideoStopHost" ||
         function == "VideoStateHost" || function == "VideoPositionHost" || function == "VideoDurationHost" ||
@@ -311,7 +260,21 @@ PlayerCall :: (context: *void, module_name: *u8, function_name: *u8,
         return Native.Call(*player.guest, module, function, args, count, result)
     }
     if ModuleName(module, "app_context") {
-        if !player.local_open { return 0 }
+        if function == "AppIdentityHost" {
+            if count != 2 || !HostScalarValid(args[0], "string", cast(s32)HostString) ||
+                !HostScalarValid(args[1], "s32", cast(s32)HostInteger) { return 0 }
+            identified := DesktopAppStorageIdentify(*player.storage, AppArgumentText(args[0]), cast(s32)args[1].integer)
+            return ifx identified then 1 else 0
+        }
+        if function == "DocumentStatusHost" && count == 0 {
+            result.* = HostScalar("s32", cast(s64)DesktopAppStorageStatus(*player.local.files))
+            return 1
+        }
+        if function == "DocumentStorageReadyHost" || function == "DocumentReadHost" ||
+            function == "DocumentWriteHost" || function == "DocumentFlushHost" ||
+            function == "ReadStoreHost" || function == "WriteStoreHost" {
+            unused DesktopAppStorageOpen(*player.storage, *player.local.files)
+        }
         return AppLocalCall(cast(*void)(*player.local), module_name, function_name,
             args, count, result)
     }
@@ -801,7 +764,7 @@ Reload :: (pointer: string, current: *Watch.Release, bundle: **void,
     // with silent failures, and dropping the package would leave an open
     // provider that nothing declares. The watch keeps the current instance;
     // a restart picks the change up through the normal startup path.
-    if DeclaresPackage(replacement, "app_context") != player.local_open {
+    if DeclaresPackage(replacement, "app_context") != (player.local.bundle != null) {
         print("zx: reload skipped because the replacement changed the app_context contract\n")
         CloseBundle(replacement)
         return
@@ -912,7 +875,7 @@ Reload :: (pointer: string, current: *Watch.Release, bundle: **void,
     player.media = replacement_media
     replacement_media = BundleMedia.{}
     instance.* = prepared
-    if player.local_open { player.local.bundle = replacement }
+    if player.local.bundle != null { player.local.bundle = replacement }
     VecFree(player.guest.answer)
     player.guest = candidate_guest
     unused CopyCString(candidate_path_text, player.guest_path[:])
@@ -1069,18 +1032,14 @@ RunFrameBundle :: (bundle_path: string, opened_bundle: *void, check: bool,
     defer {
         MediaAudioOwnerClose(*player.audio)
         VecFree(player.audio_bytes)
-        if player.local_open {
-            AppFilesClose(*player.local.files)
-            AppFileFree(player.local.read_value)
-            AppFileFree(player.local_directory)
-            player.local = AppLocal.{}
-            player.local_directory = ""
-            player.local_open = false
-        }
+        PlayerCloseLocal(*player)
     }
     if !check && !BindGuestHost(*player, bundle, bundle_path) {
         VecFree(player.guest.answer)
         return 1
+    }
+    if !check && DeclaresPackage(bundle, "app_context") {
+        PlayerPrepareLocal(*player, bundle, bundle_path)
     }
     instance, ok := OpenInstance(bundle, *player, grants, check)
     if check {
@@ -1088,13 +1047,6 @@ RunFrameBundle :: (bundle_path: string, opened_bundle: *void, check: bool,
         return ifx ok then 0 else 1
     }
     if !ok {
-        BundleMediaClose(*player.media)
-        VecFree(player.guest.answer)
-        return 1
-    }
-    if DeclaresPackage(bundle, "app_context") &&
-    !PlayerPrepareLocal(*player, bundle, bundle_path) {
-        CloseBundleInstance(instance)
         BundleMediaClose(*player.media)
         VecFree(player.guest.answer)
         return 1

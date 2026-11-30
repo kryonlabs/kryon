@@ -1,0 +1,37 @@
+#import "kryon/app_context"
+#import "kryon/app_protocol"
+#import "std/byte_text_linux"
+
+DETAIL :: "a second document\n"
+
+Fail :: (message: string) -> bool {
+    print("persistence fixture: %\n", message)
+    return false
+}
+
+// Each fresh process advances the fixture using only the documents it reads.
+PrepareDocuments :: () -> bool {
+    AppIdentity("org.kryon.zx.persistence.test")
+    if !DocumentStorageReady() { return Fail("storage is not ready") }
+
+    state := DocumentRead("state.txt")
+    status := DocumentStatus()
+    if status == DOCUMENT_MISSING {
+        if DocumentWrite("state.txt", "written by native") &&
+            WriteStore("notes/detail.txt", DETAIL) && DocumentFlush() { return true }
+        return Fail("initial writes or flush failed")
+    }
+    if status != DOCUMENT_READY { return Fail("state document could not be read") }
+    detail := DocumentRead("notes/detail.txt")
+    if DocumentStatus() != DOCUMENT_READY || detail != DETAIL { return Fail("detail document did not round-trip") }
+    // The result of the first read must survive the second host call.
+    if state == "written by native" {
+        if DocumentWrite("state.txt", "updated by player") && DocumentFlush() { return true }
+        return Fail("player update or flush failed")
+    }
+    if state != "updated by player" { return Fail("state document has unexpected contents") }
+    output: [32]u8
+    count := ReadStore("notes/detail.txt", output[:])
+    if count == cast(s32)DETAIL.count && TextFromBytes(output[:count]) == DETAIL { return true }
+    return Fail("ReadStore did not return the persisted detail document")
+}

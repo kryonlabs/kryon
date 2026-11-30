@@ -13,6 +13,10 @@ Desktop :: #import "desktop_window";
 #import "text_request"
 #import "frame_driver"
 #import "program_title"
+#import "app_files"
+#import "app_protocol"
+#import "desktop_app_storage"
+#import "std/vec"
 Timer :: #import "std/timer_linux";
 #if OS == .LINUX {
     Service :: #import "service_linux";
@@ -195,4 +199,93 @@ BundleTextRequestHost :: (identity: u64) -> TextRequest {
     unused identity
     empty: TextRequest
     return empty
+}
+
+// The executable owns its app context across window runs. Its file lock and
+// detached read results live until process exit, including for headless apps.
+native_storage: DesktopAppStorage;
+native_documents: AppFiles;
+native_read_values: Vec(string);
+native_identity_rejected: bool;
+
+#scope_file
+NativeDocumentsOpen :: () -> bool {
+    if native_identity_rejected { return false }
+    if !native_storage.selected && native_storage.identity[0] == cast(u8)0 {
+        path: [4096]u8
+        native_storage.legacy_id = DesktopAppStorageLegacyId(ProgramPath(path[:]))
+    }
+    return DesktopAppStorageOpen(*native_storage, *native_documents)
+}
+
+#scope_export
+#program_export
+AppIdentityHost :: (id: string, minimum_api: s32) {
+    if !DesktopAppStorageIdentify(*native_storage, id, minimum_api) {
+        native_identity_rejected = true
+    }
+}
+
+#program_export
+DocumentStorageReadyHost :: () -> bool {
+    return NativeDocumentsOpen()
+}
+
+#program_export
+DocumentStatusHost :: () -> s32 {
+    if native_identity_rejected { return DOCUMENT_ERROR }
+    return DesktopAppStorageStatus(*native_documents)
+}
+
+#program_export
+DocumentReadHost :: (name: string) -> string {
+    if !NativeDocumentsOpen() {
+        native_documents.status = DOCUMENT_ERROR
+        return ""
+    }
+    // The native ABI returns the string view without copying its bytes.
+    // Retain immutable bytes for the process, sharing identical results.
+    value := AppFileRead(*native_documents, name)
+    if value == "" { return value }
+    for saved: native_read_values {
+        if value == saved {
+            AppFileFree(value)
+            return saved
+        }
+    }
+    if !VecPush(native_read_values, value) {
+        AppFileFree(value)
+        native_documents.status = DOCUMENT_ERROR
+        return ""
+    }
+    return value
+}
+
+#program_export
+DocumentWriteHost :: (name: string, value: string) -> bool {
+    return NativeDocumentsOpen() && AppFileWrite(*native_documents, name, value)
+}
+
+#program_export
+DocumentFlushHost :: () -> bool {
+    return NativeDocumentsOpen() && AppFilesFlush(*native_documents)
+}
+
+#program_export
+ReadStoreHost :: (name: string, output: []u8) -> s32 {
+    if !NativeDocumentsOpen() {
+        native_documents.status = DOCUMENT_ERROR
+        return -1
+    }
+    value := AppFileRead(*native_documents, name)
+    defer { AppFileFree(value) }
+    if native_documents.status != DOCUMENT_READY || value.count >= output.count { return -1 }
+    for index: 0..value.count - 1 { output[index] = value[index] }
+    output[value.count] = cast(u8)0
+    return cast(s32)value.count
+}
+
+#program_export
+WriteStoreHost :: (name: string, value: string) -> bool {
+    return DocumentWriteHost(name, value)
 }

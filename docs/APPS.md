@@ -161,3 +161,17 @@ can use `Chrome.PointerPress` with a per-window `Chrome.State`, position,
 and millisecond timestamp. Call `Chrome.CancelClick` when a press becomes a
 drag or pointer capture ends. `Chrome.KeyPress` maps unhandled keys for the
 focused window. The caller dispatches the returned `Chrome.Action`.
+
+## Documents in native desktop ZX apps
+
+On Linux, an `App.Run` bundle can use `kryon/app_context` for local documents
+through `ziran run --backend native app.zx` or through an executable created
+with `zx2native`. The linked executable resolves the identity and document
+capabilities from the registered `libkryon-desktop.so`. The desktop player
+provides those capabilities when it runs the bundle.
+
+Call `AppIdentity("org.example.notes")` before the first document operation
+and before entering `App.Run`. Both routes use that ID to open the same
+directory. Renaming the `.zx` or executable preserves access to the documents.
+Use `DocumentStorageReady`, `DocumentWrite`, and `DocumentFlush` to confirm a
+save. See the [document storage paths and API contract](PERSISTENCE.md#native-desktop-zx).

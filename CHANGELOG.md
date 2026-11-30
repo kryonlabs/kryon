@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Share durable per-app documents between desktop ZX bundles and `zx2native`
+  executables.
+
 - Draw desktop windows, `zx-desktop` and `libkryon-desktop.so` only on the GPU.
   Without a hardware SDL renderer that has render-target textures the window
   does not open and names the missing requirement; there is no Cairo pixel

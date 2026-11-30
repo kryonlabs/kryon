@@ -33,11 +33,7 @@ PlatformClose :: (context: *void) -> s32 {
     MediaAudioOwnerClose(*player.audio)
     VecFree(player.audio_bytes)
     VecFree(player.guest.answer)
-    if player.local_open {
-        AppFilesClose(*player.local.files)
-        AppFileFree(player.local.read_value)
-        AppFileFree(player.local_directory)
-    }
+    PlayerCloseLocal(player)
     if state.desktop {
         Video.VideoStopHost()
         #if OS == .LINUX {
@@ -101,7 +97,7 @@ PlatformOpen :: (bundle: *void, path: *u8, argc: s32, argv: **u8) -> *void {
         }
     }
     if ready && DeclaresPackage(bundle, "app_context") {
-        ready = PlayerPrepareLocal(player, bundle, bundle_path)
+        PlayerPrepareLocal(player, bundle, bundle_path)
     }
     if ready && BundleAssets(bundle) > cast(u64)0 {
         ready = TemporaryAssets(state.temporary[:])

@@ -1,0 +1,89 @@
+// The App.Run document namespace for both desktop ZX execution paths.
+#import "app_files"
+#import "app_local_storage"
+#import "app_protocol"
+#import "program_title"
+#import "std/byte_text_linux"
+#import "std/c_string"
+#import "std/option"
+#import "std/vec"
+
+DesktopAppStorage :: struct {
+    identity: [128]u8
+    legacy_id: string
+    directory: string
+    selected: bool
+}
+
+#scope_file
+// Keep the interpreted player's existing title-derived folder names.
+AppStorageId :: (name: string) -> string {
+    bytes: Vec(u8)
+    at_dot := true
+    solid := 0
+    for byte: name {
+        lower := byte
+        if byte >= cast(u8)65 && byte <= cast(u8)90 { lower = byte + cast(u8)32 }
+        if (lower >= cast(u8)97 && lower <= cast(u8)122) ||
+        (lower >= cast(u8)48 && lower <= cast(u8)57) ||
+        lower == cast(u8)45 || lower == cast(u8)95 || lower == cast(u8)46 {
+            unused VecPush(bytes, lower)
+            at_dot = lower == cast(u8)46
+            if !at_dot { solid = bytes.count }
+        } else if !at_dot {
+            unused VecPush(bytes, cast(u8)46)
+            at_dot = true
+        }
+    }
+    while bytes.count > solid { unused VecPop(bytes) }
+    if bytes.count == 0 || bytes.count >= 128 {
+        VecFree(bytes)
+        return ""
+    }
+    return BuilderFinish(bytes)
+}
+
+#scope_export
+DesktopAppStorageLegacyId :: (path: string) -> string {
+    id := AppStorageId(ProgramTitle())
+    if id != "" { return id }
+    return AppStorageId(ProgramStem(path))
+}
+
+DesktopAppStorageIdentify :: (storage: *DesktopAppStorage, id: string, minimum_api: s32) -> bool {
+    if !AppIdValid(id) || minimum_api < 1 || minimum_api > APP_API { return false }
+    if storage.identity[0] != cast(u8)0 { return TextFromCString(*storage.identity[0]) == id }
+    if storage.selected { return false }
+    return CopyCString(id, storage.identity[:])
+}
+
+// The first access pins the namespace. An unavailable lock can be retried
+// against the same directory, including when another app process exits.
+DesktopAppStorageOpen :: (storage: *DesktopAppStorage, files: *AppFiles) -> bool {
+    if AppFilesReady(files) { return true }
+    storage.selected = true
+    if storage.directory == "" {
+        id := TextFromCString(*storage.identity[0])
+        if id == "" { id = storage.legacy_id }
+        if id == "" { return false }
+        root := BundleAppDataRoot()
+        defer { AppFileFree(root) }
+        if root == "" { return false }
+        bytes: Vec(u8)
+        BuilderPrint(*bytes, "%/%", root, id)
+        storage.directory = BuilderFinish(bytes)
+    }
+    return AppFilesOpen(files, storage.directory)
+}
+
+DesktopAppStorageStatus :: (files: *AppFiles) -> s32 {
+    if !AppFilesReady(files) { return DOCUMENT_ERROR }
+    return files.status
+}
+
+DesktopAppStorageClose :: (storage: *DesktopAppStorage, files: *AppFiles) {
+    AppFilesClose(files)
+    AppFileFree(storage.directory)
+    AppFileFree(storage.legacy_id)
+    storage.* = DesktopAppStorage.{}
+}

@@ -9,8 +9,8 @@ game needs reminders.
 The `kryon/app_context` export provides `DocumentStorageReady() -> bool`
 and `DocumentFlush() -> bool`, bound to `app_context:DocumentStorageReadyHost`
 and `app_context:DocumentFlushHost` (both zero arguments, bool result).
-`AppLocal` and the direct Canvas app host implement them. Other hosts must
-explicitly grant and dispatch these capabilities; importing them grants no access.
+`AppLocal`, the native desktop ZX provider, and the direct Canvas app host
+implement them. Other hosts must grant and dispatch these capabilities explicitly.
 
 Readiness is nonblocking: true requires an open private document namespace and,
 in a browser, successful initial IndexedDB hydration. Before readiness, reads
@@ -51,6 +51,38 @@ or mutate its root/lock directly. Readiness is availability, not an account gran
 
 `make -j1 document-storage-test` exercises native and actual disposable headless
 IndexedDB storage, source/saved compilation and portable AppLocal dispatch.
+
+### Native desktop ZX
+
+In a Linux `App.Run` bundle, call `AppIdentity(id)` before accessing documents
+or opening the window. Use a stable ID such as `org.example.notes`. The ID
+accepts lowercase ASCII letters, digits, dots, hyphens and underscores, up to
+127 bytes. Both launch routes reject invalid IDs and unsupported API versions.
+A document name is a relative path within that app's directory.
+
+The linked executable and the desktop player use the same directory for a
+given app ID and environment. On Linux, `state.txt` for `org.example.notes`
+lands at the first applicable path below.
+
+| Environment | File |
+| --- | --- |
+| `KRYON_APP_DATA` is set and nonempty | `$KRYON_APP_DATA/org.example.notes/state.txt` |
+| `XDG_DATA_HOME` is set and nonempty | `$XDG_DATA_HOME/kryon/apps/org.example.notes/state.txt` |
+| Home directory default | `$HOME/.local/share/kryon/apps/org.example.notes/state.txt` |
+
+For a bundle that omits `AppIdentity`, the player uses the normalized program
+title from the `.title` file or bundle stem, and a linked executable uses its
+own normalized program title.
+
+Check `DocumentStorageReady()` before reading or writing. `DocumentStatus()`
+distinguishes a missing file from an empty document or a failed read. Check
+the result of `DocumentWrite()` and then `DocumentFlush()` before acknowledging
+a save. `ReadStore()` and `WriteStore()` use the same directory.
+
+`make -j1 zx-window-test` uses private Xvfb to write and flush two documents
+from a linked executable, read and update them through `ziran run --backend
+native`, and reopen them from the renamed executable. The test checks the
+files in the app ID directory after each process exits.
 
 ## Local notifications
 
