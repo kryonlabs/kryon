@@ -104,7 +104,7 @@ def main():
         # main:main already emits C's process entry; a generated host would
         # collide with it. Other module names are covered by the examples.
         (project / "src/main.tsx").write_text('''import * as App from "kryon/app";
-import { ScrollResult } from "kryon/scroll";
+import { Props as ScrollProps, ScrollResult } from "kryon/scroll";
 import { Session } from "kryon/session";
 import { InstallDefaultTheme } from "kryon/Theme";
 import { KeyboardControlTake, KeyboardTake, PointerWheelTake, SecondaryPointerSample,
@@ -133,9 +133,9 @@ function Frame(frame: App.Frame): void {
     if (PointerWheelTake(session, frame.viewport) > float32(0)) { WindowQuit(); return; }
     if (SecondaryPointerSample(session).released) { WindowQuit(); return; }
 
-    const scroll = Scroll({session: session, props: {key: u64(80n),
+    const scroll = Scroll({session: session, props: nativeInit<ScrollProps>({key: u64(80n),
         bounds: {x: 700, y: 10, width: 200, height: 150}, content_height: s32(600),
-        scroll_offset: scrollOffset}, children: (view: ScrollResult): void => {
+        scroll_offset: scrollOffset}), children: (view: ScrollResult): void => {
         <Text session={session} props={{text: "End of scroll probe", bounds: {
             x: view.content.x, y: view.content.y + 450, width: view.content.width, height: 32}}}/>;
     }});

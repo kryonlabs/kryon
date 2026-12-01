@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Initialize scroll props explicitly in the desktop integration check.
+
 - Pin Ziran 0.10.2 and build Android AVIF with the selected assembler.
 
 - Resolve the calendar import in standalone Web host builds.
