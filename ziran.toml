@@ -674,7 +674,7 @@ ref = "3017f0d1cc56975aa29c600a1f55a62e1193cf7b"
 
 [dependencies.avif]
 git = "https://git.waozi.xyz/ziranlang/avif.git"
-ref = "6ff696d436b6b4f142eb1e3ecf210de7adfa048f"
+ref = "fdc413e1fa8aa61df2290e45a1fadc9dc1019a09"
 
 [dependencies.webp]
 git = "https://git.waozi.xyz/ziranlang/webp.git"

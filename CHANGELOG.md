@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Build Android AVIF decoder archives reproducibly across source directories.
+
 - Build the Linux desktop renderer and AVIF encode artifacts on ARM64.
 
 - Draw square GPU borders with exact pixel coverage instead of rounded-arc tessellation, keeping thin and translucent cell grids responsive while preserving antialiasing.
