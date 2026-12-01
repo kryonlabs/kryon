@@ -5,7 +5,7 @@ import { Session } from "kryon/session";
 export interface TitleBarProps {
     session: Session;
     props: NativeTitleBar.Props;
-    options: Dropdown.Option[];
+    options: NativeSlice<Dropdown.Option>;
 }
 
 export function TitleBar(widget: TitleBarProps): NativeTitleBar.TitleBarResult {

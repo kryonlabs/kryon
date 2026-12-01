@@ -10,12 +10,12 @@ import { ActionModal } from "kryon/tsx/action_modal";
 import { Modal } from "kryon/tsx/modal";
 
 export function ScreenTitleBar(session: Session, props: NativeTitleBar.Props,
-    options: Dropdown.Option[]): NativeTitleBar.TitleBarResult {
+    options: NativeSlice<Dropdown.Option>): NativeTitleBar.TitleBarResult {
     return TitleBar({session: session, props: props, options: options});
 }
 
 export function ScreenActionModal(session: Session, props: NativeModal.ActionModalProps,
-    actions: NativeModal.ActionModalAction[]): NativeModal.ActionModalResult {
+    actions: NativeSlice<NativeModal.ActionModalAction>): NativeModal.ActionModalResult {
     return ActionModal({session: session, props: props, actions: actions});
 }
 

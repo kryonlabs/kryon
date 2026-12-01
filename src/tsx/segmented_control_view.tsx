@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface SegmentedControlProps {
     session: Session;
     props: NativeSegmentedControl.Props;
-    options: NativeSegmentedControl.SegmentOption[];
+    options: NativeSlice<NativeSegmentedControl.SegmentOption>;
 }
 
 export function SegmentedControl(widget: SegmentedControlProps): NativeSegmentedControl.SegmentedControlResult {

@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface ActionModalProps {
     session: Session;
     props: NativeModal.ActionModalProps;
-    actions: NativeModal.ActionModalAction[];
+    actions: NativeSlice<NativeModal.ActionModalAction>;
 }
 
 export function ActionModal(widget: ActionModalProps): NativeModal.ActionModalResult {

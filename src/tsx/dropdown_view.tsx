@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface DropdownProps {
     session: Session;
     props: NativeDropdown.Props;
-    options: NativeDropdown.Option[];
+    options: NativeSlice<NativeDropdown.Option>;
 }
 
 export function Dropdown(widget: DropdownProps): NativeDropdown.Result {

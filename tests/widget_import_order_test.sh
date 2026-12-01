@@ -32,7 +32,7 @@ export function Draw(session: Session, textKey: u64, imageKey: u64): void {
     <Image session={session} props={{key: imageKey}}/>;
 }
 export function DrawNavigation(session: Session, props: NativeNavigation.Props,
-    items: NativeNavigation.NavigationBarItem[]): NativeNavigation.NavigationBarResult {
+    items: NativeSlice<NativeNavigation.NavigationBarItem>): NativeNavigation.NavigationBarResult {
     return <NavigationBar session={session} props={props} items={items}/>;
 }
 ''')

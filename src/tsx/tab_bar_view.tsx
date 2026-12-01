@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface TabBarProps {
     session: Session;
     props: NativeTabBar.Props;
-    tabs: NativeTabBar.Tab[];
+    tabs: NativeSlice<NativeTabBar.Tab>;
 }
 
 export function TabBar(widget: TabBarProps): NativeTabBar.Result {

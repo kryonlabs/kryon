@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface CarouselProps {
     session: Session;
     props: NativeCarousel.Props;
-    items: NativeCarousel.CarouselItem[];
+    items: NativeSlice<NativeCarousel.CarouselItem>;
     state: NativeRef<NativeCarousel.CarouselState>;
 }
 

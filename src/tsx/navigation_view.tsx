@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface NavigationBarProps {
     session: Session;
     props: NativeNavigationBar.Props;
-    items: NativeNavigationBar.NavigationBarItem[];
+    items: NativeSlice<NativeNavigationBar.NavigationBarItem>;
 }
 
 export function NavigationBar(widget: NavigationBarProps): NativeNavigationBar.NavigationBarResult {

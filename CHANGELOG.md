@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Declare borrowed slices explicitly in the TSX adapters used by Breeze apps.
+
 - Initialize scroll props explicitly in the desktop integration check.
 
 - Pin Ziran 0.10.2 and build Android AVIF with the selected assembler.

@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface ContextMenuProps {
     session: Session;
     props: NativeContextMenu.Props;
-    items: NativeContextMenu.ContextMenuItem[];
+    items: NativeSlice<NativeContextMenu.ContextMenuItem>;
 }
 
 export function ContextMenu(widget: ContextMenuProps): NativeContextMenu.ContextMenuResult {
