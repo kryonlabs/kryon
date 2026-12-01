@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Pin Ziran 0.10.2 and build Android AVIF with the selected assembler.
+
 - Resolve the calendar import in standalone Web host builds.
 
 - Build Android AVIF decoder archives reproducibly across source directories.
