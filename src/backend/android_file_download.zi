@@ -1,0 +1,71 @@
+// Typed JNI natives that report Android download results for kryon
+// file_download. The activity calls these through the application's
+// RegisterNatives binding of the Java native methods:
+//
+//     native void nativeRuntimeAssetDownloadSucceeded(long handle, long bytes, int status)
+//     native void nativeRuntimeAssetDownloadProgress(long handle, long bytes, long total)
+//     native void nativeRuntimeAssetDownloadFailed(long handle, int status, String error)
+//
+// Native registrars import this Android module explicitly; portable
+// file_download never re-exports it, so API projections carry no raw JNI
+// types. Job state stays in file_download, which exposes the package-scoped
+// FileDownloadJob* updates used here.
+#if #defined(ANDROID_BUILD) {
+    #import "android_jni"
+    #import "c_string"
+
+    // The file-private import reaches package-scoped helpers without
+    // re-exporting the portable download API.
+    #scope_file
+    #import "file_download"
+    #scope_export
+
+    // Copies a borrowed JNI string into the bounded job error slot;
+    // truncates and terminates instead of rejecting messages that do not fit.
+    #scope_file
+    DownloadCopyError :: (output: []u8, text: *u8) {
+        length: s64 = 0
+        while text != null && length + 1 < output.count && text[length] != 0 {
+            output[length] = text[length]
+            length += 1
+        }
+        output[length] = 0
+    }
+
+    #scope_export
+    #program_export
+    FileDownloadNativeSucceeded :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, http_status: s32) {
+        unused env
+        unused activity
+        FileDownloadJobSucceeded(handle, http_status, bytes)
+    }
+
+    #program_export
+    FileDownloadNativeProgress :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, total_bytes: s64) {
+        unused env
+        unused activity
+        FileDownloadJobProgress(handle, bytes, total_bytes)
+    }
+
+    #program_export
+    FileDownloadNativeFailed :: (env: *JniEnv, activity: *void, handle: s64, http_status: s32, error: *void) {
+        unused activity
+        if handle <= 0 {
+            return
+        }
+        message: *u8
+        if error != null {
+            message = env.functions.GetStringUTFChars(env, error, null)
+        }
+        bounded: [256]u8
+        if message != null && message[0] != 0 {
+            DownloadCopyError(bounded[:], message)
+        } else {
+            unused CopyCString("Android download failed", bounded[:])
+        }
+        if message != null {
+            env.functions.ReleaseStringUTFChars(env, error, message)
+        }
+        FileDownloadJobFailed(handle, http_status, bounded)
+    }
+}

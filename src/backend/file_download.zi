@@ -4,9 +4,9 @@
 //
 // Linux and BSD desktops run /usr/bin/curl as a child process; the browser
 // streams fetch's body into the page's file system through the web bridge;
-// Android asks the activity, which reports back through natives that the
-// application's JNI_OnLoad binds to FileDownloadNativeSucceeded,
-// FileDownloadNativeProgress and FileDownloadNativeFailed:
+// Android asks the activity, whose typed JNI natives live in
+// kryon/android_file_download and report through the package-scoped
+// FileDownloadJob* updates:
 //
 //     // Writes path + ".part" and renames it to path when complete.
 //     void startRuntimeAssetDownload(String url, String path, long handle, long maximum)
@@ -748,7 +748,9 @@ FileDownloadRelease :: (download: *FileDownload) {
 }
 
 #if DOWNLOAD_ANDROID {
+    #scope_file
     #import "android_jni"
+    #scope_export
 
     DownloadAllocate :: (count: usize, size: usize) -> *void #foreign download_c "calloc";
     DownloadFree :: (memory: *void) #foreign download_c "free";
@@ -923,11 +925,8 @@ FileDownloadRelease :: (download: *FileDownload) {
         }
     }
 
-    #scope_export
-    #program_export
-    FileDownloadNativeSucceeded :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, http_status: s32) {
-        unused env
-        unused activity
+    #scope_package
+    FileDownloadJobSucceeded :: (handle: s64, http_status: s32, bytes: s64) {
         if handle <= 0 {
             return
         }
@@ -945,10 +944,8 @@ FileDownloadRelease :: (download: *FileDownload) {
         DownloadUnlock()
     }
 
-    #program_export
-    FileDownloadNativeProgress :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, total_bytes: s64) {
-        unused env
-        unused activity
+    #scope_package
+    FileDownloadJobProgress :: (handle: s64, bytes: s64, total_bytes: s64) {
         if handle <= 0 {
             return
         }
@@ -961,30 +958,13 @@ FileDownloadRelease :: (download: *FileDownload) {
         DownloadUnlock()
     }
 
-    #program_export
-    FileDownloadNativeFailed :: (env: *JniEnv, activity: *void, handle: s64, http_status: s32, error: *void) {
-        unused activity
-        if handle <= 0 {
-            return
-        }
-        message: *u8
-        if error != null {
-            message = env.functions.GetStringUTFChars(env, error, null)
-        }
-        bounded: [256]u8
-        if message != null && message[0] != 0 {
-            DownloadCopyError(bounded[:], message)
-        } else {
-            unused CopyCString("Android download failed", bounded[:])
-        }
-        if message != null {
-            env.functions.ReleaseStringUTFChars(env, error, message)
-        }
+    #scope_package
+    FileDownloadJobFailed :: (handle: s64, http_status: s32, message: [256]u8) {
         DownloadLock()
         job := DownloadFind(cast(u64)handle)
         if job != null && job.status == 1 {
             job.http_status = http_status
-            job.error = bounded
+            job.error = message
             job.status = 3
         }
         DownloadUnlock()

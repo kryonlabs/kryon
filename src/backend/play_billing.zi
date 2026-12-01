@@ -3,11 +3,13 @@
 // Requests and the JSON answer are described in PlayBilling.java. Every other
 // platform or edition answers "".
 #import "std/json_scan"
+#scope_file
 #if #defined(ANDROID_BUILD) {
     #import "android_jni"
     #import "std/c_string"
     #import "std/byte_text_linux"
 }
+#scope_export
 
 // One answer, typed: products with Play's price in the buyer's currency and
 // the first purchase Play still lists for the app's server to confirm.
@@ -99,6 +101,7 @@ PlayBillingCall :: (request: string, output: []u8) -> string {
     return ""
 }
 
+#scope_file
 #if #defined(ANDROID_BUILD) {
     // Finish JNI cleanup before lending the caller a view of its output.
     PlayBillingCopy :: (request: string, output: []u8) -> s64 {
@@ -170,3 +173,4 @@ PlayBillingCall :: (request: string, output: []u8) -> string {
         return billing
     }
 }
+#scope_export

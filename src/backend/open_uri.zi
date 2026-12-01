@@ -12,9 +12,11 @@ URI_WINDOWS :: #defined(_WIN32)
 
 OPEN_URI_CAPACITY :: 4096
 
+#scope_file
 #if URI_ANDROID {
     #import "android_jni"
 }
+#scope_export
 #if URI_WEB {
     #import "web"
 }
@@ -159,6 +161,7 @@ open_uri_c :: #system_library "c";
     }
 }
 
+#scope_file
 #if URI_ANDROID {
     UriFindClass :: (env: *JniEnv, name: string) -> *void {
         bytes: [96]u8
@@ -323,6 +326,7 @@ open_uri_c :: #system_library "c";
         return result
     }
 }
+#scope_export
 
 // Copies uri for the platform; false when it is empty, holds a NUL byte or
 // does not fit.

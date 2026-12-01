@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep JNI internals out of the checked Android download, URL and billing APIs, moving the typed download natives to `kryon/android_file_download`.
+
 - Keep Android JNI callbacks and registration out of desktop and browser API projections.
 
 - Declare borrowed slices explicitly in the TSX adapters used by Breeze apps.
