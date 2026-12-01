@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Pin the published Ziran 0.10.5 toolchain.
+
 - Keep Android JNI types private to the scene renderer.
 
 - Keep Android HTTP transport internals private so checked UI can use HTTP without JNI types.
