@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Resolve the calendar import in standalone Web host builds.
+
 - Build Android AVIF decoder archives reproducibly across source directories.
 
 - Build the Linux desktop renderer and AVIF encode artifacts on ARM64.

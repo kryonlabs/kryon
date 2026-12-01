@@ -9,7 +9,7 @@
 Types :: #import "std/date_time_types";
 #if OS == .WEB {
     #import "std/web"
-    #import "std/calendar"
+    Calendar :: #import "std/calendar";
 } else {
     Civil :: #import "std/date_time_linux";
 }
