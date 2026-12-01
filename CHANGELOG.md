@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep Android JNI callbacks and registration out of desktop and browser API projections.
+
 - Declare borrowed slices explicitly in the TSX adapters used by Breeze apps.
 
 - Initialize scroll props explicitly in the desktop integration check.

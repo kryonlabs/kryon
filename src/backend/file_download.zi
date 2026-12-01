@@ -19,7 +19,6 @@
 // the network could not be reached, so the caller may retry later.
 #import "c_string"
 #import "byte_text_linux"
-#import "android_jni"
 
 FileDownloadStatus :: enum {
     Idle :: 0
@@ -149,6 +148,7 @@ FileDownloadRelease :: (download: *FileDownload) {
     download.status = .Idle
 }
 
+#scope_file
 #if DOWNLOAD_CURL {
     #if TARGET == .GO {
         GoProcess :: #import "std/process_go";
@@ -748,6 +748,8 @@ FileDownloadRelease :: (download: *FileDownload) {
 }
 
 #if DOWNLOAD_ANDROID {
+    #import "android_jni"
+
     DownloadAllocate :: (count: usize, size: usize) -> *void #foreign download_c "calloc";
     DownloadFree :: (memory: *void) #foreign download_c "free";
     DownloadMutexLock :: (mutex: *void) -> s32 #foreign download_c "pthread_mutex_lock";
@@ -920,13 +922,12 @@ FileDownloadRelease :: (download: *FileDownload) {
             AndroidForget(download.handle)
         }
     }
-}
 
-#program_export
-FileDownloadNativeSucceeded :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, http_status: s32) {
-    unused env
-    unused activity
-    #if DOWNLOAD_ANDROID {
+    #scope_export
+    #program_export
+    FileDownloadNativeSucceeded :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, http_status: s32) {
+        unused env
+        unused activity
         if handle <= 0 {
             return
         }
@@ -943,16 +944,11 @@ FileDownloadNativeSucceeded :: (env: *JniEnv, activity: *void, handle: s64, byte
         }
         DownloadUnlock()
     }
-    unused handle
-    unused bytes
-    unused http_status
-}
 
-#program_export
-FileDownloadNativeProgress :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, total_bytes: s64) {
-    unused env
-    unused activity
-    #if DOWNLOAD_ANDROID {
+    #program_export
+    FileDownloadNativeProgress :: (env: *JniEnv, activity: *void, handle: s64, bytes: s64, total_bytes: s64) {
+        unused env
+        unused activity
         if handle <= 0 {
             return
         }
@@ -964,15 +960,10 @@ FileDownloadNativeProgress :: (env: *JniEnv, activity: *void, handle: s64, bytes
         }
         DownloadUnlock()
     }
-    unused handle
-    unused bytes
-    unused total_bytes
-}
 
-#program_export
-FileDownloadNativeFailed :: (env: *JniEnv, activity: *void, handle: s64, http_status: s32, error: *void) {
-    unused activity
-    #if DOWNLOAD_ANDROID {
+    #program_export
+    FileDownloadNativeFailed :: (env: *JniEnv, activity: *void, handle: s64, http_status: s32, error: *void) {
+        unused activity
         if handle <= 0 {
             return
         }
@@ -998,8 +989,4 @@ FileDownloadNativeFailed :: (env: *JniEnv, activity: *void, handle: s64, http_st
         }
         DownloadUnlock()
     }
-    unused env
-    unused handle
-    unused http_status
-    unused error
 }

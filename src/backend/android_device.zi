@@ -3,19 +3,20 @@
 // reads the same values through the Android* queries under the device mutex.
 // Text input follows the session-owned queue contract of text_input_platform,
 // so OS keyboard callbacks on the UI thread cannot target a recycled session.
-#import "android_jni"
-#import "android_picker"
 #import "android_surface"
-#import "android_text_editor"
-#import "android_text_menu"
 #import "geometry"
 #import "text_context_menu"
-#import "c_string"
 #import "session"
 #import "text_input_platform"
 #import "android_frames"
 
 #if #defined(ANDROID_BUILD) {
+    #import "android_jni"
+    #import "android_picker"
+    #import "android_text_editor"
+    #import "android_text_menu"
+    #import "c_string"
+
     c :: #system_library "c";
     DeviceMutexLock :: (mutex: *void) -> s32 #foreign c "pthread_mutex_lock";
     DeviceMutexUnlock :: (mutex: *void) -> s32 #foreign c "pthread_mutex_unlock";
@@ -72,16 +73,18 @@ DeviceSoftKeyboard :: (visible: bool) {
     }
 }
 
-#program_export
-AndroidNativeSetInsets :: (env: *JniEnv, activity: *void, left: s32, top: s32,
-    right: s32, bottom: s32, ime: s32, cutout_left: s32, cutout_top: s32,
-    cutout_right: s32, cutout_bottom: s32) {
-    unused env
-    unused activity
-    device_java_insets = true
-    SetAndroidWindowInsets(left, top, right, bottom, ime, cutout_left,
-        cutout_top, cutout_right, cutout_bottom)
-    AndroidRequestFrame()
+#if #defined(ANDROID_BUILD) {
+    #program_export
+    AndroidNativeSetInsets :: (env: *JniEnv, activity: *void, left: s32, top: s32,
+        right: s32, bottom: s32, ime: s32, cutout_left: s32, cutout_top: s32,
+        cutout_right: s32, cutout_bottom: s32) {
+        unused env
+        unused activity
+        device_java_insets = true
+        SetAndroidWindowInsets(left, top, right, bottom, ime, cutout_left,
+            cutout_top, cutout_right, cutout_bottom)
+        AndroidRequestFrame()
+    }
 }
 
 // An activity without Java code has nobody to report its insets, so the
@@ -328,130 +331,132 @@ PollAndroidWindowInsets :: () {
     }
 }
 
-// An activity whose window can be raised, such as one with a floating
-// picture-in-picture window, reports its frame's size after each layout.
-#program_export
-AndroidNativeSetWindowSize :: (env: *JniEnv, activity: *void, width: s32,
-    height: s32) {
-    unused env
-    unused activity
-    SetAndroidWindowSize(width, height)
-    AndroidRequestFrame()
-}
-
-#program_export
-AndroidNativeSetDensity :: (env: *JniEnv, activity: *void,
-    density: float32) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        DeviceLock()
-        device_density = density
-        DeviceUnlock()
+#if #defined(ANDROID_BUILD) {
+    // An activity whose window can be raised, such as one with a floating
+    // picture-in-picture window, reports its frame's size after each layout.
+    #program_export
+    AndroidNativeSetWindowSize :: (env: *JniEnv, activity: *void, width: s32,
+        height: s32) {
+        unused env
+        unused activity
+        SetAndroidWindowSize(width, height)
         AndroidRequestFrame()
     }
-    unused density
-}
 
-#program_export
-AndroidNativeSetSystemDark :: (env: *JniEnv, activity: *void, dark: s32) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        DeviceLock()
-        device_dark = 0
-        if dark != 0 {
-            device_dark = 1
+    #program_export
+    AndroidNativeSetDensity :: (env: *JniEnv, activity: *void,
+        density: float32) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            DeviceLock()
+            device_density = density
+            DeviceUnlock()
+            AndroidRequestFrame()
         }
-        DeviceUnlock()
-        AndroidRequestFrame()
+        unused density
     }
-    unused dark
-}
 
-#program_export
-AndroidNativeSetOrientation :: (env: *JniEnv, activity: *void,
-    orientation: s32) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        DeviceLock()
-        device_orientation = orientation
-        DeviceUnlock()
-        AndroidRequestFrame()
-    }
-    unused orientation
-}
-
-#program_export
-AndroidNativeTextCommit :: (env: *JniEnv, activity: *void,
-    codepoint: s32) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        event: TextInputEvent
-        event.kind = TextInputCodepoint
-        event.codepoint = codepoint
-        DeviceTextSend(event)
-    }
-    unused codepoint
-}
-
-#program_export
-AndroidNativeTextBackspace :: (env: *JniEnv, activity: *void) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        event: TextInputEvent
-        event.kind = TextInputBackspace
-        DeviceTextSend(event)
-    }
-}
-
-#program_export
-AndroidNativeTextEnter :: (env: *JniEnv, activity: *void) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        event: TextInputEvent
-        event.kind = TextInputEnter
-        DeviceTextSend(event)
-    }
-}
-
-// The activity reports pause, resume and window focus; the host and the app
-// read the state. Return value reserved for application policy glue.
-#program_export
-AndroidNativeLifecycle :: (env: *JniEnv, activity: *void, paused: u8,
-    focused: u8) -> s32 {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        DeviceLock()
-        device_lifecycle_paused = 0
-        if paused != 0 {
-            device_lifecycle_paused = 1
+    #program_export
+    AndroidNativeSetSystemDark :: (env: *JniEnv, activity: *void, dark: s32) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            DeviceLock()
+            device_dark = 0
+            if dark != 0 {
+                device_dark = 1
+            }
+            DeviceUnlock()
+            AndroidRequestFrame()
         }
-        device_lifecycle_focused = 0
-        if focused != 0 {
-            device_lifecycle_focused = 1
-        }
-        DeviceUnlock()
+        unused dark
     }
-    unused paused
-    unused focused
-    return 0
-}
 
-#program_export
-AndroidNativeInvalidateGraphics :: (env: *JniEnv, activity: *void) {
-    unused env
-    unused activity
-    #if #defined(ANDROID_BUILD) {
-        DeviceLock()
-        device_graphics_reload = 1
-        DeviceUnlock()
-        AndroidRequestFrame()
+    #program_export
+    AndroidNativeSetOrientation :: (env: *JniEnv, activity: *void,
+        orientation: s32) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            DeviceLock()
+            device_orientation = orientation
+            DeviceUnlock()
+            AndroidRequestFrame()
+        }
+        unused orientation
+    }
+
+    #program_export
+    AndroidNativeTextCommit :: (env: *JniEnv, activity: *void,
+        codepoint: s32) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            event: TextInputEvent
+            event.kind = TextInputCodepoint
+            event.codepoint = codepoint
+            DeviceTextSend(event)
+        }
+        unused codepoint
+    }
+
+    #program_export
+    AndroidNativeTextBackspace :: (env: *JniEnv, activity: *void) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            event: TextInputEvent
+            event.kind = TextInputBackspace
+            DeviceTextSend(event)
+        }
+    }
+
+    #program_export
+    AndroidNativeTextEnter :: (env: *JniEnv, activity: *void) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            event: TextInputEvent
+            event.kind = TextInputEnter
+            DeviceTextSend(event)
+        }
+    }
+
+    // The activity reports pause, resume and window focus; the host and the app
+    // read the state. Return value reserved for application policy glue.
+    #program_export
+    AndroidNativeLifecycle :: (env: *JniEnv, activity: *void, paused: u8,
+        focused: u8) -> s32 {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            DeviceLock()
+            device_lifecycle_paused = 0
+            if paused != 0 {
+                device_lifecycle_paused = 1
+            }
+            device_lifecycle_focused = 0
+            if focused != 0 {
+                device_lifecycle_focused = 1
+            }
+            DeviceUnlock()
+        }
+        unused paused
+        unused focused
+        return 0
+    }
+
+    #program_export
+    AndroidNativeInvalidateGraphics :: (env: *JniEnv, activity: *void) {
+        unused env
+        unused activity
+        #if #defined(ANDROID_BUILD) {
+            DeviceLock()
+            device_graphics_reload = 1
+            DeviceUnlock()
+            AndroidRequestFrame()
+        }
     }
 }
 
@@ -566,123 +571,127 @@ AndroidTakeGraphicsInvalidate :: () -> s32 {
     return 0
 }
 
-// Register the canonical natives on the activity's class. An application
-// with its own JNI_OnLoad calls this instead of defining these methods
-// again; the generated project glue calls AndroidJniOnLoad with its own
-// activity class name.
-AndroidNativeVoidFn :: #type (*JniEnv, *void) -> void #c_call;
-AndroidNativeIntegerFn :: #type (*JniEnv, *void, s32) -> void #c_call;
-AndroidNativeInsetsFn :: #type (*JniEnv, *void, s32, s32, s32, s32,
-    s32, s32, s32, s32, s32) -> void #c_call;
-AndroidNativeDensityFn :: #type (*JniEnv, *void, float32) -> void #c_call;
-AndroidNativeLifecycleFn :: #type (*JniEnv, *void, u8, u8) -> s32 #c_call;
-AndroidNativePickerFn :: #type (*JniEnv, *void, s32, *void) -> void #c_call;
-AndroidNativeEditorFn :: #type (*JniEnv, *void, s64, s64, *void, s32, s32) -> void #c_call;
-AndroidNativeProcedure :: union {
-    nothing: AndroidNativeVoidFn
-    integer: AndroidNativeIntegerFn
-    insets: AndroidNativeInsetsFn
-    density: AndroidNativeDensityFn
-    lifecycle: AndroidNativeLifecycleFn
-    picker: AndroidNativePickerFn
-    editor: AndroidNativeEditorFn
-}
-AndroidNativeMethod :: struct {
-    name: *u8
-    signature: *u8
-    procedure: AndroidNativeProcedure
-}
+#if #defined(ANDROID_BUILD) {
+    // Register the canonical natives on the activity's class. An application
+    // with its own JNI_OnLoad calls this instead of defining these methods
+    // again; the generated project glue calls AndroidJniOnLoad with its own
+    // activity class name.
+    #scope_file
+    AndroidNativeVoidFn :: #type (*JniEnv, *void) -> void #c_call;
+    AndroidNativeIntegerFn :: #type (*JniEnv, *void, s32) -> void #c_call;
+    AndroidNativeInsetsFn :: #type (*JniEnv, *void, s32, s32, s32, s32,
+        s32, s32, s32, s32, s32) -> void #c_call;
+    AndroidNativeDensityFn :: #type (*JniEnv, *void, float32) -> void #c_call;
+    AndroidNativeLifecycleFn :: #type (*JniEnv, *void, u8, u8) -> s32 #c_call;
+    AndroidNativePickerFn :: #type (*JniEnv, *void, s32, *void) -> void #c_call;
+    AndroidNativeEditorFn :: #type (*JniEnv, *void, s64, s64, *void, s32, s32) -> void #c_call;
+    AndroidNativeProcedure :: union {
+        nothing: AndroidNativeVoidFn
+        integer: AndroidNativeIntegerFn
+        insets: AndroidNativeInsetsFn
+        density: AndroidNativeDensityFn
+        lifecycle: AndroidNativeLifecycleFn
+        picker: AndroidNativePickerFn
+        editor: AndroidNativeEditorFn
+    }
+    AndroidNativeMethod :: struct {
+        name: *u8
+        signature: *u8
+        procedure: AndroidNativeProcedure
+    }
 
-#program_export
-AndroidJniRegisterNatives :: (env: *JniEnv, klass: *void) -> s32 {
-    methods: [12]AndroidNativeMethod
-    names: [12][64]u8
-    signatures: [12][128]u8
-    CopyCString("nativeSetInsets", names[0][:])
-    CopyCString("(IIIIIIIII)V", signatures[0][:])
-    methods[0].name = *names[0][0]
-    methods[0].signature = *signatures[0][0]
-    methods[0].procedure.insets = AndroidNativeSetInsets
-    CopyCString("nativeSetDeviceDensity", names[1][:])
-    CopyCString("(F)V", signatures[1][:])
-    methods[1].name = *names[1][0]
-    methods[1].signature = *signatures[1][0]
-    methods[1].procedure.density = AndroidNativeSetDensity
-    CopyCString("nativeSetSystemDark", names[2][:])
-    CopyCString("(I)V", signatures[2][:])
-    methods[2].name = *names[2][0]
-    methods[2].signature = *signatures[2][0]
-    methods[2].procedure.integer = AndroidNativeSetSystemDark
-    CopyCString("nativeSetOrientation", names[3][:])
-    CopyCString("(I)V", signatures[3][:])
-    methods[3].name = *names[3][0]
-    methods[3].signature = *signatures[3][0]
-    methods[3].procedure.integer = AndroidNativeSetOrientation
-    CopyCString("nativeTextInputCommit", names[4][:])
-    CopyCString("(I)V", signatures[4][:])
-    methods[4].name = *names[4][0]
-    methods[4].signature = *signatures[4][0]
-    methods[4].procedure.integer = AndroidNativeTextCommit
-    CopyCString("nativeTextInputBackspace", names[5][:])
-    CopyCString("()V", signatures[5][:])
-    methods[5].name = *names[5][0]
-    methods[5].signature = *signatures[5][0]
-    methods[5].procedure.nothing = AndroidNativeTextBackspace
-    CopyCString("nativeTextInputEnter", names[6][:])
-    CopyCString("()V", signatures[6][:])
-    methods[6].name = *names[6][0]
-    methods[6].signature = *signatures[6][0]
-    methods[6].procedure.nothing = AndroidNativeTextEnter
-    CopyCString("nativeSyncLifecycleState", names[7][:])
-    CopyCString("(ZZ)I", signatures[7][:])
-    methods[7].name = *names[7][0]
-    methods[7].signature = *signatures[7][0]
-    methods[7].procedure.lifecycle = AndroidNativeLifecycle
-    CopyCString("nativeInvalidateGraphicsResources", names[8][:])
-    CopyCString("()V", signatures[8][:])
-    methods[8].name = *names[8][0]
-    methods[8].signature = *signatures[8][0]
-    methods[8].procedure.nothing = AndroidNativeInvalidateGraphics
-    CopyCString("nativeImportSelectedFile", names[9][:])
-    CopyCString("(ILjava/lang/String;)V", signatures[9][:])
-    methods[9].name = *names[9][0]
-    methods[9].signature = *signatures[9][0]
-    methods[9].procedure.picker = AndroidNativePickerSelected
-    CopyCString("nativeImportCancelled", names[10][:])
-    CopyCString("(I)V", signatures[10][:])
-    methods[10].name = *names[10][0]
-    methods[10].signature = *signatures[10][0]
-    methods[10].procedure.integer = AndroidNativePickerCancelled
-    CopyCString("nativeTextInputState", names[11][:])
-    CopyCString("(JJ[BII)V", signatures[11][:])
-    methods[11].name = *names[11][0]
-    methods[11].signature = *signatures[11][0]
-    methods[11].procedure.editor = AndroidNativeTextInputState
-    return env.functions.RegisterNatives(env, klass,
-        cast(*void)*methods[0], 12)
-}
+    #scope_export
+    #program_export
+    AndroidJniRegisterNatives :: (env: *JniEnv, klass: *void) -> s32 {
+        methods: [12]AndroidNativeMethod
+        names: [12][64]u8
+        signatures: [12][128]u8
+        CopyCString("nativeSetInsets", names[0][:])
+        CopyCString("(IIIIIIIII)V", signatures[0][:])
+        methods[0].name = *names[0][0]
+        methods[0].signature = *signatures[0][0]
+        methods[0].procedure.insets = AndroidNativeSetInsets
+        CopyCString("nativeSetDeviceDensity", names[1][:])
+        CopyCString("(F)V", signatures[1][:])
+        methods[1].name = *names[1][0]
+        methods[1].signature = *signatures[1][0]
+        methods[1].procedure.density = AndroidNativeSetDensity
+        CopyCString("nativeSetSystemDark", names[2][:])
+        CopyCString("(I)V", signatures[2][:])
+        methods[2].name = *names[2][0]
+        methods[2].signature = *signatures[2][0]
+        methods[2].procedure.integer = AndroidNativeSetSystemDark
+        CopyCString("nativeSetOrientation", names[3][:])
+        CopyCString("(I)V", signatures[3][:])
+        methods[3].name = *names[3][0]
+        methods[3].signature = *signatures[3][0]
+        methods[3].procedure.integer = AndroidNativeSetOrientation
+        CopyCString("nativeTextInputCommit", names[4][:])
+        CopyCString("(I)V", signatures[4][:])
+        methods[4].name = *names[4][0]
+        methods[4].signature = *signatures[4][0]
+        methods[4].procedure.integer = AndroidNativeTextCommit
+        CopyCString("nativeTextInputBackspace", names[5][:])
+        CopyCString("()V", signatures[5][:])
+        methods[5].name = *names[5][0]
+        methods[5].signature = *signatures[5][0]
+        methods[5].procedure.nothing = AndroidNativeTextBackspace
+        CopyCString("nativeTextInputEnter", names[6][:])
+        CopyCString("()V", signatures[6][:])
+        methods[6].name = *names[6][0]
+        methods[6].signature = *signatures[6][0]
+        methods[6].procedure.nothing = AndroidNativeTextEnter
+        CopyCString("nativeSyncLifecycleState", names[7][:])
+        CopyCString("(ZZ)I", signatures[7][:])
+        methods[7].name = *names[7][0]
+        methods[7].signature = *signatures[7][0]
+        methods[7].procedure.lifecycle = AndroidNativeLifecycle
+        CopyCString("nativeInvalidateGraphicsResources", names[8][:])
+        CopyCString("()V", signatures[8][:])
+        methods[8].name = *names[8][0]
+        methods[8].signature = *signatures[8][0]
+        methods[8].procedure.nothing = AndroidNativeInvalidateGraphics
+        CopyCString("nativeImportSelectedFile", names[9][:])
+        CopyCString("(ILjava/lang/String;)V", signatures[9][:])
+        methods[9].name = *names[9][0]
+        methods[9].signature = *signatures[9][0]
+        methods[9].procedure.picker = AndroidNativePickerSelected
+        CopyCString("nativeImportCancelled", names[10][:])
+        CopyCString("(I)V", signatures[10][:])
+        methods[10].name = *names[10][0]
+        methods[10].signature = *signatures[10][0]
+        methods[10].procedure.integer = AndroidNativePickerCancelled
+        CopyCString("nativeTextInputState", names[11][:])
+        CopyCString("(JJ[BII)V", signatures[11][:])
+        methods[11].name = *names[11][0]
+        methods[11].signature = *signatures[11][0]
+        methods[11].procedure.editor = AndroidNativeTextInputState
+        return env.functions.RegisterNatives(env, klass,
+            cast(*void)*methods[0], 12)
+    }
 
-#program_export
-AndroidJniOnLoad :: (vm: *JniVm, activity_class: string) -> s32 {
-    env: *JniEnv
-    result := vm.functions.GetEnv(vm, *env, JniVersion)
-    if result != 0 || env == null {
-        return -1
+    #program_export
+    AndroidJniOnLoad :: (vm: *JniVm, activity_class: string) -> s32 {
+        env: *JniEnv
+        result := vm.functions.GetEnv(vm, *env, JniVersion)
+        if result != 0 || env == null {
+            return -1
+        }
+        class_name: [96]u8
+        if !CopyCString(activity_class, class_name[:]) {
+            return -1
+        }
+        klass := env.functions.FindClass(env, *class_name[0])
+        if klass == null {
+            return -1
+        }
+        result = AndroidJniRegisterNatives(env, klass)
+        env.functions.DeleteLocalRef(env, klass)
+        if result != 0 {
+            return result
+        }
+        return JniVersion
     }
-    class_name: [96]u8
-    if !CopyCString(activity_class, class_name[:]) {
-        return -1
-    }
-    klass := env.functions.FindClass(env, *class_name[0])
-    if klass == null {
-        return -1
-    }
-    result = AndroidJniRegisterNatives(env, klass)
-    env.functions.DeleteLocalRef(env, klass)
-    if result != 0 {
-        return result
-    }
-    return JniVersion
 }
 
 // The canonical host effect for text_input_platform. KRYON_ANDROID_HOST is
