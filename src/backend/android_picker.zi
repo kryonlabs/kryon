@@ -17,9 +17,11 @@
 //     nativeImportCancelled(int request) -> AndroidNativePickerCancelled
 //
 // A picked document arrives as a readable path; a scanned code as its text.
-#import "android_jni"
-#import "android_frames"
-#import "c_string"
+#if #defined(ANDROID_BUILD) {
+    #import "android_jni"
+    #import "android_frames"
+    #import "c_string"
+}
 
 AndroidPickerResult :: enum {
     AndroidPickerNone :: 0
@@ -199,24 +201,27 @@ AndroidPickerPoll :: (request: s32, output: []u8) -> AndroidPickerResult {
     return cast(AndroidPickerResult)result
 }
 
-#program_export
-AndroidNativePickerSelected :: (env: *JniEnv, activity: *void, request: s32, text: *void) {
-    unused activity
-    selected: *u8
-    if env != null && text != null {
-        selected = env.functions.GetStringUTFChars(env, text, null)
+#if #defined(ANDROID_BUILD) {
+    #scope_export
+    #program_export
+    AndroidNativePickerSelected :: (env: *JniEnv, activity: *void, request: s32, text: *void) {
+        unused activity
+        selected: *u8
+        if env != null && text != null {
+            selected = env.functions.GetStringUTFChars(env, text, null)
+        }
+        PickerStore(request, cast(s32)AndroidPickerResult.AndroidPickerSelected, selected)
+        if selected != null {
+            env.functions.ReleaseStringUTFChars(env, text, selected)
+        }
+        AndroidRequestFrame()
     }
-    PickerStore(request, cast(s32)AndroidPickerResult.AndroidPickerSelected, selected)
-    if selected != null {
-        env.functions.ReleaseStringUTFChars(env, text, selected)
-    }
-    AndroidRequestFrame()
-}
 
-#program_export
-AndroidNativePickerCancelled :: (env: *JniEnv, activity: *void, request: s32) {
-    unused env
-    unused activity
-    PickerStore(request, cast(s32)AndroidPickerResult.AndroidPickerCancelled, null)
-    AndroidRequestFrame()
+    #program_export
+    AndroidNativePickerCancelled :: (env: *JniEnv, activity: *void, request: s32) {
+        unused env
+        unused activity
+        PickerStore(request, cast(s32)AndroidPickerResult.AndroidPickerCancelled, null)
+        AndroidRequestFrame()
+    }
 }
