@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Keep Android JNI types private to the scene renderer.
+
 - Keep Android HTTP transport internals private so checked UI can use HTTP without JNI types.
 
 - Keep JNI internals out of the checked Android download, URL and billing APIs, moving the typed download natives to `kryon/android_file_download`.

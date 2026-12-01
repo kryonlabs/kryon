@@ -19,7 +19,9 @@
         PaintGpu :: #import "pixmap_gpu";
     }
     #if OS == .ANDROID {
+        #scope_file
         Android :: #import "android_jni";
+        #scope_export
     }
     #if OS == .WEB {
         Surface :: #import "scene_gpu_web_context";
