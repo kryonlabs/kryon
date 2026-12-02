@@ -50,7 +50,7 @@ ModalFrameDefaultFace :: (role: s32) -> StyleData {
     face.opacity = 1.0
     face.font_size = Theme.TypeTitle()
     if role == ModalScrimRole() {
-        face.background = cast(u32)0x00000080
+        face.background = cast(u32)0x00000000
         face.border_width = 0.0
         face.radius = 0.0
     } else if role == ModalTitleRole() {

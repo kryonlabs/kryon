@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Paint modal and sheet scrims fully transparent, keeping everything behind
+  dialogs, sheets and pop-ups at full brightness.
+
 - Pin the published Ziran 0.10.5 toolchain.
 
 - Keep Android JNI types private to the scene renderer.

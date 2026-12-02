@@ -134,7 +134,7 @@ SheetScrimDefaultStyle :: () -> StyleData {
     style.fields = cast(u32)StyleBackground | cast(u32)StyleOpacity |
         cast(u32)StyleMotionDuration | cast(u32)StyleMotionMultiplier |
         cast(u32)StyleMotionReduced
-    style.background = theme.colors.scrim
+    style.background = cast(u32)0x00000000
     style.opacity = 0.7
     style.motion_duration = 420.0
     style.motion_multiplier = 1.0

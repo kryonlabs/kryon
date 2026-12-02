@@ -314,7 +314,7 @@ SystemPaletteRules :: (palette: SystemPalette) -> Sheet.StyleRules {
     missing_picture.selector.role = Picture.ImageLabelRole()
     missing_picture.style.fields = cast(u32)Controls.StyleField.StyleForeground
     missing_picture.style.foreground = fg
-    // Dialog panels share the app palette; their scrim remains translucent.
+    // Dialog panels share the app palette.
     panel := *rules.items[rules.count]; panel.selector = Sheet.StyleDefaultSelector(); rules.count += 1
     panel.selector.kind = Sheet.StyleKindModal(); panel.selector.role = Dialog.ModalPanelRole()
     panel.style.fields = cast(u32)Controls.StyleField.StyleBackground | cast(u32)Controls.StyleField.StyleForeground | cast(u32)Controls.StyleField.StyleBorder
