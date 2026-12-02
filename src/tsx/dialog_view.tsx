@@ -5,7 +5,7 @@ import { Session } from "kryon/session";
 export interface DialogProps {
     session: Session;
     props: NativeDialog.DialogProps;
-    items: NativeListBox.ListBoxItem[];
+    items: NativeSlice<NativeListBox.ListBoxItem>;
 }
 
 export function Dialog(widget: DialogProps): NativeDialog.DialogResult {

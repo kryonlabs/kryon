@@ -39,6 +39,8 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Accept a native item slice in the TSX Dialog, matching the native dialog API.
+
 - Paint modal and sheet scrims fully transparent, keeping everything behind
   dialogs, sheets and pop-ups at full brightness.
 
