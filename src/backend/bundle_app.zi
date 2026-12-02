@@ -228,14 +228,17 @@ BundleAppFrame :: (host: *BundleApp, bounds: Rectangle, pointer: PointerFrame,
     app.font = 18
     app.key = key
     app.modifiers = modifiers
-    app.input = TextFieldInputFor(key, modifiers, typed)
-    app.area_input = TextAreaInputFor(key, modifiers, typed)
-    app.area_input.now_seconds = seconds
+    field_input := TextFieldInputFor(key, modifiers, typed)
+    area_input := TextAreaInputFor(key, modifiers, typed)
+    area_input.now_seconds = seconds
     clipboard: [16384]u8
-    if app.input.paste {
+    if field_input.paste {
         pasted := SystemClipboardText(clipboard[:])
-        app.input.paste_text = pasted
-        app.area_input.paste_text = pasted
+        field_input.paste_text = pasted
+        area_input.paste_text = pasted
+    }
+    if !AppContextSetInput(app, field_input) || !AppContextSetAreaInput(app, area_input) {
+        return false
     }
     SetFrameMotionTime(app.session, seconds)
     if BeginFrame(app.session, cast(u64)1, bounds) != FrameStatus.FrameOk { return false }

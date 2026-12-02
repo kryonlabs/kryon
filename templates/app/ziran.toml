@@ -7,7 +7,7 @@ tool = "kryon"
 
 [toolchain]
 git = "https://git.waozi.xyz/ziranlang/ziran.git"
-ref = "433c086c7d70b6199e8506eb055bd11ed703015e"
+ref = "1dbfa1ad7b10a3c713f0b24de1d85bacd916de4e"
 
 [dependencies.kryon]
 git = "https://git.waozi.xyz/kryonlabs/kryon.git"

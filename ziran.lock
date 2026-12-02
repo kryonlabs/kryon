@@ -115,8 +115,8 @@
     "name": "kryon"
   },
   "toolchain": {
-    "commit": "a8a04f96106702245439e7088be59e61fac9d5b6",
-    "ref": "a8a04f96106702245439e7088be59e61fac9d5b6",
+    "commit": "1dbfa1ad7b10a3c713f0b24de1d85bacd916de4e",
+    "ref": "1dbfa1ad7b10a3c713f0b24de1d85bacd916de4e",
     "url": "https://git.waozi.xyz/ziranlang/ziran.git"
   }
 }

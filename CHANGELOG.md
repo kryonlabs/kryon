@@ -39,6 +39,9 @@ The earlier layout changes also apply:
 
 ## Unreleased
 
+- Copy bundled-app clipboard input into runtime-owned snapshots before a frame,
+  and select the checked Ziran toolchain for pointer and text-view lifetimes.
+
 - Accept a native item slice in the TSX Dialog, matching the native dialog API.
 
 - Paint modal and sheet scrims fully transparent, keeping everything behind
