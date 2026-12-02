@@ -52,7 +52,7 @@ def check_ui_map(project):
         attributes = ['session={session}', 'props={{' + props + '}}']
         if 'state' in entry:
             item = native_type(entry['native_import'] + '.' + entry['state'])
-            calls.append(f'    let state{index}: {item} = {{}};')
+            calls.append(f'    let state{index}: {item} = nativeZero<{item}>();')
             attributes.append(f'state={{nativeRef(state{index})}}')
         for name, item in entry.get('lists', ()):
             item = 'boolean' if item == 'bool' else native_type(
@@ -71,6 +71,7 @@ def check_ui_map(project):
             calls.append(f'    {call};')
     source = project / 'src/ui_map_check.tsx'
     source.write_text('\n'.join([
+        'import { nativeZero } from "ziran:contracts";',
         *imports,
         *(f'import * as {alias} from "{module}";' for module, alias in native_imports.items()),
         'import { Session } from "kryon/session";',
@@ -242,7 +243,7 @@ export function Frame(frame: App.Frame): void {
     <Text session={session} props={{text: "Entry probe", bounds: frame.viewport}}/>;
     if (!announced) {
         announced = true;
-        print("selected frame\n");
+        nativePrint("selected frame\n");
         WindowQuit();
     }
 }

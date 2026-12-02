@@ -41,7 +41,7 @@ def main():
             'ref = "master"\n\n'
             '[tool.kryon]\ndefault_profile = "tui"\n\n'
             '[tool.kryon.profiles.tui]\nbackend = "terminal"\n'
-            'host = "src/runner.zi"\n'
+            'host = "src/runner.ts"\n'
         ))
         (project / "ziran.local.toml").write_text(kryon_only(
             f'[overrides]\nkryon = "{ROOT}"\nziran = "{ZIRAN_ROOT}"\n'
@@ -51,13 +51,19 @@ import { Session } from "kryon/session";
 
 export function Frame(session: Session, viewport: Rectangle): s32 { return s32(99); }
 ''')
-        (project / "src/runner.zi").write_text(
-            '#import "std/byte_text_linux"\n'
-            '#program_export\nmain :: (argc: s32, argv: **u8) -> s32 {\n'
-            '    if argc != 2 { return 1 }\n'
-            '    if TextFromCString(argv[1]) != "--probe" { return 2 }\n'
-            '    print("custom host\\n")\n    return 0\n}\n'
-        )
+        (project / "src/runner.ts").write_text('''import { nativePtrAt } from "ziran:contracts";
+import { TextFromCString } from "std/byte_text_linux";
+
+export function main(argc: s32, argv: NativePtr<NativePtr<u8>>): s32 {
+    if (argc !== s32(2) || argv === null) { return s32(1); }
+    const argument = nativePtrAt(argv, 1n);
+    if (TextFromCString(argument === null ? null : nativeRef(nativePtrDeref(argument))) !== "--probe") {
+        return s32(2);
+    }
+    nativePrint("custom host\\n");
+    return s32(0);
+}
+''')
         run([str(ZIRAN), "lock"], project)
         run([str(ZIRAN), "build"], project)
         # Harmony and other hosts pass their driver through nested make.
@@ -91,11 +97,11 @@ export function Frame(session: Session, viewport: Rectangle): s32 { return s32(9
         result = run([str(ZIRAN), "run", str(project / "build/host_probe-portable.zx")], project)
         assert result.stdout.splitlines()[0] == "workers 1", result.stdout
 
-        outside = Path(temporary) / "outside.zi"
-        outside.write_text((project / "src/runner.zi").read_text())
-        (project / "src/escape.zi").symlink_to(outside)
+        outside = Path(temporary) / "outside.ts"
+        outside.write_text((project / "src/runner.ts").read_text())
+        (project / "src/escape.ts").symlink_to(outside)
         manifest = project / "ziran.toml"
-        manifest.write_text(manifest.read_text().replace("src/runner.zi", "src/escape.zi"))
+        manifest.write_text(manifest.read_text().replace("src/runner.ts", "src/escape.ts"))
         result = run([str(ZIRAN), "build"], project, success=False)
         assert "host must stay inside the project" in result.stderr, result.stderr
     print("Project-owned host build, execution, and path containment passed")

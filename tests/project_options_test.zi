@@ -22,7 +22,7 @@ ProjectOptionsTest :: () -> s32 {
 
     old_source := ParseProject("profiles=tui\nprofiles.tui.backend=terminal\n", "demo", "src/app.zi")
     non_jsx := ParseProject("profiles=tui\nprofiles.tui.backend=terminal\n", "demo", "src/app.ts")
-    migration := "Kryon application entries must use .tsx; migrate UI composition to TSX and keep native logic and profile hosts in .zi modules"
+    migration := "Kryon application entries must use .tsx; migrate UI composition to TSX and keep native library logic in .zi modules"
     if old_source.ok || old_source.error != migration || non_jsx.ok || non_jsx.error != migration { return 65 }
 
     removed := ParseProject("profiles=shot\nprofiles.shot.backend=pixmap\n", "demo", "")
@@ -85,14 +85,18 @@ ProjectOptionsTest :: () -> s32 {
         "demo", "src/main.zi")
     if unsafe_entry.ok { return 16 }
     custom_host: ProjectConfig = ParseProject(
-        "profiles=tui\nprofiles.tui.backend=terminal\nprofiles.tui.host=src/runner.zi\n",
+        "profiles=tui\nprofiles.tui.backend=terminal\nprofiles.tui.host=src/runner.ts\n",
         "demo", "src/app.tsx")
-    if !custom_host.ok || custom_host.profiles[0].host != "src/runner.zi" {
+    if !custom_host.ok || custom_host.profiles[0].host != "src/runner.ts" ||
+    !ProjectHostValid("src/runner.zi") || !ProjectHostValid("src/runner.tsx") {
         return 17
     }
     if ProjectHostValid("../runner.zi") || ProjectHostValid("src/../runner.zi") ||
     ProjectHostValid("/tmp/runner.zi") || ProjectHostValid("src/runner.c") ||
-    ProjectHostValid("src/$(touch).zi") { return 18 }
+    ProjectHostValid("src/$(touch).zi") || ProjectHostValid("../runner.ts") ||
+    ProjectHostValid("src/../runner.tsx") || ProjectHostValid("src/runner.ts.js") {
+        return 18
+    }
     android: ProjectConfig = ParseProject(
         "default_profile=droid\nprofiles=droid desktop\nprofiles.droid.backend=android\nprofiles.desktop.backend=desktop\nandroid.package=com.example.demo\nandroid.min_sdk=24\nandroid.abis=arm64-v8a,x86_64\n",
         "demo", "src/app.tsx")

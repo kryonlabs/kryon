@@ -106,8 +106,10 @@ ProjectPathValid :: (value: string) -> bool {
 }
 
 ProjectHostValid :: (value: string) -> bool {
-    return value.count >= 4 && value[value.count - 3:] == ".zi" &&
-        ProjectRelativeValid(value)
+    if !ProjectRelativeValid(value) { return false }
+    return (value.count >= 4 &&
+        (value[value.count - 3:] == ".zi" || value[value.count - 3:] == ".ts")) ||
+        (value.count >= 5 && value[value.count - 4:] == ".tsx")
 }
 
 // A relative path whose segments are never empty, "." or "..".
@@ -389,7 +391,7 @@ ParseProject :: (options: string, name: string, entry: string) -> ProjectConfig 
         return config
     }
     if config.entry.count < 5 || config.entry[config.entry.count - 4:] != ".tsx" {
-        config.error = "Kryon application entries must use .tsx; migrate UI composition to TSX and keep native logic and profile hosts in .zi modules"
+        config.error = "Kryon application entries must use .tsx; migrate UI composition to TSX and keep native library logic in .zi modules"
         return config
     }
     found: bool = false
