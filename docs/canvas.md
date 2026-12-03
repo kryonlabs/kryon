@@ -73,6 +73,8 @@ pixel is opaque.
 
 Applications that handle Escape as navigation can call `CanvasSetExitKey(0)`
 through `kryon/Canvas` to disable the host's default Escape-to-exit behavior.
+The shared `canvas_app_run` host does this when opening an AppContext app, so
+Escape reaches the app's frame without stopping the browser loop.
 Ordered keys and text remain available through `CanvasInputTake(session)`.
 
 Custom Canvas hosts can use `BeginRasterClip(bounds)` and

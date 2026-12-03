@@ -252,6 +252,8 @@ CanvasAppMainLoop :: () -> s32 {
         CloseCanvas()
         return CanvasAppError("kryon: could not open the browser canvas")
     }
+    // AppContext applications handle Escape as navigation inside their frame.
+    CanvasSetExitKey(0)
     canvas_app_mode = APP_IDENTIFY
     canvas_app_dark = CanvasAppThemeWatch("(prefers-color-scheme: dark)", 0)
     canvas_app_reduced_motion = CanvasAppThemeWatch("(prefers-reduced-motion: reduce)", 1)
