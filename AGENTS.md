@@ -5,6 +5,24 @@ Kryon is a reusable UI library written in Ziran. The Ziran language, compiler,
 (`~/Projects/ziranlang/ziran`); applications import Kryon as an ordinary
 package, and the compiler never recognizes Kryon widget names.
 
+## Current maintenance scope
+
+The owner is reducing Ziran and Kryon to what Shovey
+(`waozixyz/games/shovey`), Inner Breeze (`waozixyz/apps/breeze`), Terminal
+(`kryonlabs/terminal`) and Jungle (`waozixyz/learning/jungle`) currently need,
+including their shared packages. Keep those apps and their existing data and
+shipped platforms working. Remove unused widgets, hosts, demos and associated
+build/test/documentation surfaces together; first trace TSX imports, native
+callers, shared widget codecs and host dispatch. A gallery or a conformance
+test alone is not a reason to retain a feature. Add no new widget, host or
+catalogue coverage without an actual requirement from those apps.
+
+The shared reduction plan is `../../ziranlang/ziran/plans/four-app-reduction.md`.
+Existing TSX stays buildable while retained apps need it. Do not expand that
+frontend or start a wholesale screen rewrite just to delete `ts2zi`; retire
+adapters as the apps' migrations remove their callers.
+Do not inspect or change the owner's separate replacement project.
+
 ## Layout
 
 | Path | Contents |
@@ -19,16 +37,15 @@ package, and the compiler never recognizes Kryon widget names.
 ## Rules
 
 - Native widget implementation, platform integration, application logic and
-  internal behavior checks remain Ziran (`.zi`). Application composition and
-  maintained screen examples use TSX (`.tsx`) through the generic Ziran frontend.
-  Do not add another Ziran application composition API or a compatibility lane.
+  internal behavior checks remain Ziran (`.zi`). Existing TSX (`.tsx`)
+  composition remains supported only while retained apps need it.
   No new handwritten C, C++ or Go; `build/` output is not source.
 - Use current Ziran syntax and APIs directly. No compatibility wrappers,
   aliases, fallback runtimes, or removed KIR, `.kry` or `.krb` paths; a missing
   general capability is implemented in Ziran first, never as a Kryon compiler
   special case.
-- One widget concept has one native implementation. Applications compose its
-  typed `kryon/tsx/*` component; native widget composition stays package-private.
+- One widget concept has one native implementation. Existing applications use
+  typed `kryon/tsx/*` adapters; delete each adapter once its callers have moved.
   Native types, measurement, policy and custom drawing retain their checked
   exports. Do not add parallel widget implementations or raw texture draw APIs.
   Nothing is imported by default: a program carries only what it imports,
