@@ -4,7 +4,7 @@ import { Session } from "kryon/session";
 export interface MenuProps {
     session: Session;
     props: NativeMenu.Props;
-    groups: NativeMenu.MenuGroup[];
+    groups: NativeSlice<NativeMenu.MenuGroup>;
     state: NativeRef<NativeMenu.MenuState>;
 }
 
